@@ -109,7 +109,7 @@ def main():
     ids = [x["session_id"] for x in log if x.get("session_id")]
     tdir = cli.transcript_dir(root)
     transcripts = [str(tdir / (s + ".jsonl")) for s in ids if (tdir / (s + ".jsonl")).exists()]
-    audit = cli.audit_runs(root, transcripts)
+    audit = cli.audit_runs(root, transcripts, expect_transcripts=len(SESSIONS))
     ledger = cli.check_ledger(root, REPO / "vendor" / "simple_ledger.zip")
     for name, obj in (("audit_runs.json", audit), ("check_ledger.json", ledger), ("sessions.json", log)):
         (out / name).write_text(json.dumps(obj, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")

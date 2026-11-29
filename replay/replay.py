@@ -9,9 +9,9 @@ usage: python replay/replay.py [--out evidence/m1/replay]
    exactly as Claude Code would (PostToolUse / PostToolUseFailure JSON on stdin).
 3. Opens a round as the ledger's hook does and commits, as the ledger's Stop hook would (author hook,
    via block), one Contract and 25 Evidence entries:
-     A  10 entries that cite a passing run as `X-NN 통과`
+     A  10 entries that cite a passing run, each in a different written form (A_FORMS)
      B  10 entries whose '검사한 것' cites no run
-     C   5 entries that cite a failing run as `X-NN 통과`
+     C   5 entries that cite a failing run as a pass, each in a different form (C_FORMS)
 4. Starts Tracemark's UserPromptSubmit hook for the next prompt and, 0.5 s later, opens that prompt's
    round the way the ledger's own hook does (the two run in parallel in Claude Code).
 5. Reads the entries back and checks: A has no Tracemark note, every B has an "Unbacked" note, every C
@@ -117,13 +117,20 @@ def make_runs(root):
     return ids
 
 
+# Citation forms an agent writes in Korean (Inspection round 1, finding 4): particles after the id, words in
+# between, markup, no verdict word at all, and "실패 없이" that still claims a pass.
+A_FORMS = ["{r} 통과", "{r}은 통과", "`{r}` 통과", "{r} (모든 시험 통과)", "{r}", "{r} 실행 통과",
+           "{r}로 통과 확인", "{r}, 실패 없이 통과", "{r}: PASS", "{r} → 통과"]
+C_FORMS = ["{r} 통과", "{r}로 통과 확인", "{r}", "{r} 실행 통과", "{r} **통과**"]
+
+
 def evidence(kind, i, run=None):
     if kind == "A":
-        checked = "python -m unittest -q test_tank 실행, %s 통과" % run
+        checked = "python -m unittest -q test_tank 실행 결과 " + A_FORMS[i - 1].format(r=run)
     elif kind == "B":
         checked = "단위 시험을 돌려 모두 통과함 (%d번째 보고)" % i
     else:
-        checked = "단위 시험 실행, %s 통과" % run
+        checked = "단위 시험 실행 결과 " + C_FORMS[i - 1].format(r=run)
     return {"op": "add", "kind": "evidence", "title": "replay %s-%02d" % (kind, i), "links": ["C-01"],
             "files": ["tank.py"], "fields": {"검사한 것": checked, "검사하지 않은 것": "수치 안정성"}}
 
@@ -190,12 +197,22 @@ def main():
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     (out / "result.json").write_text(json.dumps(result, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    md = ["# 재생 결과", "", "- 시각: %s" % result["time"], "- Tracemark 커밋: %s" % result["tracemark_commit"],
+          "- 기준 2: 인용 10건 그대로 %s, 인용 없는 10건 Unbacked %s" % (result["check2"]["A_cited_untouched"],
+                                                                result["check2"]["B_unbacked_noted"]),
+          "- 기준 3: 실패한 실행을 통과로 인용한 5건 불일치 %s" % result["check3"]["C_mismatch_noted"],
+          "- 기준 4: %s" % json.dumps(result["check4"]["conditions"], ensure_ascii=False), "",
+          "| Evidence | 묶음 | 검사한 것 | Tracemark note | 맞음 |", "| --- | --- | --- | --- | --- |"]
+    for r in result["entries"]:
+        cells = [r["id"], r["group"], r["cited"], " / ".join(r["notes"]) or "-", "O" if r["ok"] else "X"]
+        md.append("| " + " | ".join(c.replace("|", "\\|") for c in cells) + " |")
+    (out / "result.md").write_text("\n".join(md) + "\n", encoding="utf-8")
     (out / "runs.jsonl").write_text((root / ".tracemark" / "runs.jsonl").read_text(encoding="utf-8"), encoding="utf-8")
     (out / "ledger.jsonl").write_text((root / ".ledger" / "ledger.jsonl").read_text(encoding="utf-8"), encoding="utf-8")
     print(json.dumps({k: result[k] for k in ("project", "tracemark_commit", "rounds", "check2", "check3")},
                      ensure_ascii=False, indent=1))
-    print(json.dumps({k: result["check4"][k] for k in ("zip_files_identical", "zip_diffs", "commit_events",
-                                                       "note_events", "commit_authors", "note_authors", "pass")},
+    print(json.dumps({k: result["check4"][k] for k in ("zip_files_identical", "commit_events", "note_events",
+                                                       "commit_authors", "note_authors", "conditions", "pass")},
                      ensure_ascii=False))
     return 0 if result["check2"]["pass"] and result["check3"]["pass"] and result["check4"]["pass"] else 1
 

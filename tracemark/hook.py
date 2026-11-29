@@ -9,9 +9,9 @@ A hook error never stops the agent: it is logged to .tracemark/state/hook.log an
 import json
 import sys
 import traceback
-from datetime import datetime
 from pathlib import Path
 
+sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from tracemark import binder, common, recorder  # noqa: E402
@@ -19,7 +19,7 @@ from tracemark import binder, common, recorder  # noqa: E402
 EVENTS = {"post": "PostToolUse", "fail": "PostToolUseFailure", "prompt": "UserPromptSubmit"}
 
 
-def main():
+def run():
     kind = sys.argv[1] if len(sys.argv) > 1 else ""
     event = EVENTS.get(kind)
     raw = sys.stdin.buffer.read().decode("utf-8", "replace")
@@ -27,22 +27,28 @@ def main():
         data = json.loads(raw) if raw.strip() else {}
     except ValueError:
         data = {}
+    if not isinstance(data, dict):
+        data = {}
     root = common.project_root(data)
-    try:
-        if event in ("PostToolUse", "PostToolUseFailure"):
-            _, text = recorder.record(event, data, root)
-        elif event == "UserPromptSubmit":
-            _, text = binder.bind(data, root)
-        else:
-            return 0
-    except Exception:
-        log = common.state_dir(root) / "hook.log"
-        with open(log, "a", encoding="utf-8") as f:
-            f.write("%s %s\n%s\n" % (datetime.now().isoformat(timespec="seconds"), kind, traceback.format_exc()))
-        return 0
+    if event in ("PostToolUse", "PostToolUseFailure"):
+        _, text = recorder.record(event, data, root)
+    elif event == "UserPromptSubmit":
+        _, text = binder.bind(data, root)
+    else:
+        return
     if text:
         sys.stdout.write(json.dumps({"hookSpecificOutput": {"hookEventName": event, "additionalContext": text}},
                                     ensure_ascii=True))
+
+
+def main():
+    try:
+        run()
+    except Exception:
+        try:
+            common.log(common.project_root(), "%s\n%s" % (" ".join(sys.argv[1:]), traceback.format_exc()))
+        except Exception:
+            pass
     return 0
 
 

@@ -2,14 +2,16 @@
 
 python -m tracemark install <project>            add the Tracemark hooks to <project>/.claude/settings.json
 python -m tracemark runs <project>               list runs.jsonl
-python -m tracemark audit-runs <project> [--transcript F ...] [--json OUT]
+python -m tracemark audit-runs <project> [--transcript F ...] [--expect-transcripts N] [--json OUT]
         milestone check 1: every Bash/PowerShell tool_use in the Claude Code transcripts of <project>
-        (calls that were rejected or cancelled before running are left out) has a run record with the same
-        tool_use_id, and the record's pass/fail matches the tool_result
+        (calls rejected or interrupted before they ran are left out) has a run record with the same
+        tool_use_id, the record's pass/fail matches the tool_result, at least one call failed, both shell
+        tools were used, and (with --expect-transcripts) every expected transcript was read
 python -m tracemark check-ledger <project> --zip <simple_ledger.zip> [--json OUT]
-        milestone check 4: the project's .ledger code is byte-identical to the zip, and every ledger event
-        Tracemark caused came through the adapter path (commit events: author adapter, via tracemark;
-        the notes they carry: via tracemark, client tracemark)
+        milestone check 4: the project's .ledger code is byte-identical to the zip with no extra code files, the
+        kinds in config.json equal config.default.json, and every ledger event Tracemark caused came through the
+        adapter path (commit events: author adapter, via tracemark; the notes they carry: via tracemark,
+        client tracemark; every note that starts with [Tracemark] is one of them)
 """
 import argparse
 import hashlib
@@ -23,6 +25,7 @@ from pathlib import Path
 from . import common
 
 HOOK = (Path(__file__).resolve().parent / "hook.py").as_posix()
+PYTHON = Path(sys.executable).as_posix()
 OURS = "tracemark/hook.py"
 
 
@@ -35,7 +38,7 @@ def install(project):
               "UserPromptSubmit": (None, "prompt")}
     for event, (matcher, arg) in wanted.items():
         groups = [g for g in hooks.get(event, []) if not any(OURS in h.get("command", "") for h in g.get("hooks", []))]
-        group = {"hooks": [{"type": "command", "command": 'python "%s" %s' % (HOOK, arg), "timeout": 40}]}
+        group = {"hooks": [{"type": "command", "command": '"%s" "%s" %s' % (PYTHON, HOOK, arg), "timeout": 40}]}
         if matcher:
             group["matcher"] = matcher
         hooks[event] = groups + [group]
@@ -43,10 +46,12 @@ def install(project):
     tmp = settings.with_suffix(".tmp")
     tmp.write_text(json.dumps(cfg, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     tmp.replace(settings)
+    # The whole folder stays out of git: the ledger's Stop hook fingerprints every file git does not ignore,
+    # so a tracked runs.jsonl would make every round with a shell call look like an unrecorded file change.
     gi = project / ".gitignore"
     lines = gi.read_text(encoding="utf-8").splitlines() if gi.exists() else []
-    if ".tracemark/state/" not in lines:
-        gi.write_text("\n".join(lines + [".tracemark/state/"]) + "\n", encoding="utf-8")
+    if ".tracemark/" not in lines:
+        gi.write_text("\n".join([x for x in lines if x != ".tracemark/state/"] + [".tracemark/"]) + "\n", encoding="utf-8")
     print("installed Tracemark hooks in %s" % settings)
 
 
@@ -55,8 +60,17 @@ def transcript_dir(project):
     return Path(os.path.expanduser("~")) / ".claude" / "projects" / slug
 
 
-CANCELLED = ("doesn't want to proceed", "was rejected", "Request interrupted by user", "permission to use",
-             "requested permissions")
+CANCELLED = ("The user doesn't want to proceed", "User rejected", "[Request interrupted by user",
+             "Claude requested permissions", "Permission to use", "This command requires approval")
+EXIT_NEAR_TOP = re.compile(r"^(?:[^\n]*\n){0,2}Exit code -?\d+")
+
+
+def cancelled(result):
+    """A call that never ran: rejected or interrupted before it started. A result with an exit code ran."""
+    if not result or not result["is_error"]:
+        return False
+    text = result["text"].lstrip()
+    return not EXIT_NEAR_TOP.match(text) and text.startswith(CANCELLED)
 
 
 def shell_calls(transcript):
@@ -68,7 +82,7 @@ def shell_calls(transcript):
         except ValueError:
             continue
         msg = ev.get("message") or {}
-        content = msg.get("content")
+        content = msg.get("content") if isinstance(msg, dict) else None
         if not isinstance(content, list):
             continue
         for c in content:
@@ -90,39 +104,43 @@ def expected_status(result):
         return None
     if not result["is_error"]:
         return "pass"
-    first = result["text"].strip().splitlines()[0] if result["text"].strip() else ""
-    m = re.match(r"^Exit code (-?\d+)", first)
+    m = re.search(r"^Exit code (-?\d+)", "\n".join(result["text"].strip().splitlines()[:3]), re.M)
     if m:
         return "pass" if m.group(1) == "0" else "fail"
     return "error"
 
 
-def audit_runs(project, transcripts=None):
+def audit_runs(project, transcripts=None, expect_transcripts=None):
     project = Path(project).resolve()
     files = [Path(t) for t in transcripts] if transcripts else sorted(transcript_dir(project).glob("*.jsonl"))
-    runs = {r.get("tool_use_id"): r for r in common.read_runs(project) if r.get("tool_use_id")}
-    rows, missing, mismatch, cancelled = [], [], [], []
+    runs = {r.get("tool_use_id"): r for r in common.runs(project) if r.get("tool_use_id")}
+    rows, missing, mismatch, skipped = [], [], [], []
     for f in files:
         uses, results = shell_calls(f)
         for tid, u in uses.items():
             res = results.get(tid)
-            if res and res["is_error"] and any(s in res["text"] for s in CANCELLED):
-                cancelled.append(tid)
+            if cancelled(res):
+                skipped.append(tid)
                 continue
             run = runs.get(tid)
             exp = expected_status(res)
-            row = {"transcript": f.name, "tool_use_id": tid, "tool": u["tool"], "command": common.redact(u["command"])[:120],
-                   "expected": exp, "run_id": run and run["id"], "run_status": run and run["status"]}
-            rows.append(row)
+            rows.append({"transcript": f.name, "tool_use_id": tid, "tool": u["tool"],
+                         "command": common.redact(u["command"])[:120], "expected": exp,
+                         "run_id": run and run["id"], "run_status": run and run["status"]})
             if run is None:
                 missing.append(tid)
             elif exp and run["status"] != exp:
                 mismatch.append(tid)
-    out = {"project": str(project), "transcripts": [f.name for f in files], "shell_calls": len(rows),
-           "cancelled_excluded": len(cancelled), "missing": missing, "status_mismatch": mismatch,
-           "pass": len(rows) > 0 and not missing and not mismatch, "rows": rows,
-           "statuses": {s: sum(1 for r in rows if r["expected"] == s) for s in ("pass", "fail", "error")}}
-    return out
+    statuses = {s: sum(1 for r in rows if r["expected"] == s) for s in ("pass", "fail", "error")}
+    tools = {t: sum(1 for r in rows if r["tool"] == t) for t in ("Bash", "PowerShell")}
+    conditions = {"no_missing": not missing, "no_status_mismatch": not mismatch,
+                  "a_failed_call": statuses["fail"] >= 1,
+                  "bash_and_powershell": tools["Bash"] >= 1 and tools["PowerShell"] >= 1,
+                  "all_transcripts": expect_transcripts is None or len(files) == expect_transcripts}
+    return {"project": str(project), "transcripts": [f.name for f in files], "shell_calls": len(rows),
+            "cancelled_excluded": len(skipped), "missing": missing, "status_mismatch": mismatch,
+            "statuses": statuses, "tools": tools, "conditions": conditions, "pass": all(conditions.values()),
+            "rows": rows}
 
 
 def sha(data):
@@ -131,8 +149,10 @@ def sha(data):
 
 def check_ledger(project, zip_path):
     project = Path(project).resolve()
+    led = project / ".ledger"
     diffs, same = [], 0
     with zipfile.ZipFile(zip_path) as z:
+        zip_names = {i.filename for i in z.infolist() if not i.is_dir()}
         for info in z.infolist():
             if info.is_dir():
                 continue
@@ -143,26 +163,41 @@ def check_ledger(project, zip_path):
                 diffs.append({"file": info.filename, "problem": "differs"})
             else:
                 same += 1
+    extra = sorted(p.relative_to(project).as_posix() for p in led.rglob("*") if p.is_file()
+                   and p.relative_to(led).parts[0] not in ("state", "__pycache__")
+                   and p.name not in ("ledger.jsonl", "config.json")
+                   and p.relative_to(project).as_posix() not in zip_names)
+    try:
+        kinds_same = (json.loads((led / "config.json").read_text(encoding="utf-8")).get("kinds")
+                      == json.loads((led / "config.default.json").read_text(encoding="utf-8")).get("kinds"))
+    except (OSError, ValueError):
+        kinds_same = False
     events = []
-    data = project / ".ledger" / "ledger.jsonl"
+    data = led / "ledger.jsonl"
     for line in data.read_text(encoding="utf-8").splitlines() if data.exists() else []:
         try:
             obj = json.loads(line)
         except ValueError:
             continue
         events.extend(obj if isinstance(obj, list) else [obj])
-    ours = [e for e in events if e.get("via") == "tracemark" or e.get("client") == "tracemark"]
-    commits = [e for e in ours if e.get("ev") == "commit"]
-    notes = [e for e in ours if e.get("ev") == "note"]
-    other = [e for e in ours if e.get("ev") not in ("commit", "note")]
+    marked = [e for e in events if e.get("via") == "tracemark" or e.get("client") == "tracemark"
+              or (e.get("ev") == "note" and str(e.get("text", "")).startswith("[Tracemark]"))]
+    commits = [e for e in marked if e.get("ev") == "commit"]
+    notes = [e for e in marked if e.get("ev") == "note"]
+    other = [e for e in marked if e.get("ev") not in ("commit", "note")]
     bad = [e["seq"] for e in commits if e.get("author") != "adapter" or e.get("via") != "tracemark"]
     bad += [e["seq"] for e in notes if e.get("via") != "tracemark" or e.get("client") != "tracemark"]
     bad += [e["seq"] for e in other]
-    return {"project": str(project), "zip_files_identical": same, "zip_diffs": diffs,
-            "tracemark_events": len(ours), "commit_events": len(commits), "note_events": len(notes),
+    receipt_notes = sum(1 for c in commits for r in c.get("receipt", []) if r.get("op") == "note")
+    conditions = {"zip_identical": not diffs, "no_extra_ledger_files": not extra, "kinds_unchanged": kinds_same,
+                  "events_through_adapter": not bad, "receipts_match_notes": receipt_notes == len(notes),
+                  "tracemark_wrote": len(commits) > 0}
+    return {"project": str(project), "zip_files_identical": same, "zip_diffs": diffs, "extra_ledger_files": extra,
+            "kinds_unchanged": kinds_same, "tracemark_events": len(marked), "commit_events": len(commits),
+            "note_events": len(notes), "receipt_notes": receipt_notes,
             "commit_authors": sorted({e.get("author") for e in commits}),
             "note_authors": sorted({e.get("author") for e in notes}),
-            "bad_events": bad, "pass": not diffs and not bad and len(commits) > 0}
+            "bad_events": bad, "conditions": conditions, "pass": all(conditions.values())}
 
 
 def main(argv=None):
@@ -176,6 +211,7 @@ def main(argv=None):
     p = sub.add_parser("audit-runs")
     p.add_argument("project")
     p.add_argument("--transcript", action="append")
+    p.add_argument("--expect-transcripts", type=int)
     p.add_argument("--json")
     p = sub.add_parser("check-ledger")
     p.add_argument("project")
@@ -186,16 +222,18 @@ def main(argv=None):
         install(a.project)
         return 0
     if a.cmd == "runs":
-        for r in common.read_runs(Path(a.project).resolve()):
-            print("%s %-9s exit=%-4s %s" % (r["id"], r["status"], r["exit_code"], r["command"][:90]))
+        for r in common.runs(Path(a.project).resolve()):
+            print("%s %-10s exit=%-4s %s" % (r["id"], r["status"], r["exit_code"], r["command"][:90]))
         return 0
-    res = audit_runs(a.project, a.transcript) if a.cmd == "audit-runs" else check_ledger(a.project, a.zip)
+    if a.cmd == "audit-runs":
+        res = audit_runs(a.project, a.transcript, a.expect_transcripts)
+    else:
+        res = check_ledger(a.project, a.zip)
     text = json.dumps(res, ensure_ascii=False, indent=1)
     if a.json:
         Path(a.json).parent.mkdir(parents=True, exist_ok=True)
         Path(a.json).write_text(text + "\n", encoding="utf-8")
-    summary = {k: v for k, v in res.items() if k not in ("rows",)}
-    print(json.dumps(summary, ensure_ascii=False, indent=1))
+    print(json.dumps({k: v for k, v in res.items() if k != "rows"}, ensure_ascii=False, indent=1))
     return 0 if res["pass"] else 1
 
 

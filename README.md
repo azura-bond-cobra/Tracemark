@@ -6,7 +6,7 @@ Tracemark는 10주차 강의의 simple ledger에 붙는 확장이다. 코딩 에
 
 | 구성요소 | 붙는 자리 | 하는 일 |
 | --- | --- | --- |
-| Run Recorder | Claude Code의 PostToolUse, PostToolUseFailure Hook (matcher `Bash\|PowerShell`) | 셸 호출마다 명령(비밀 가림), 종료 상태, 출력 해시, HEAD, 바뀐 파일의 git blob 해시를 `.tracemark/runs.jsonl`에 덧붙이고, 실행 ID(X-01 …)를 `additionalContext`로 에이전트에게 알린다 |
+| Run Recorder | Claude Code의 PostToolUse, PostToolUseFailure Hook (matcher `Bash\|PowerShell`) | 셸 호출마다 명령(비밀 가림), 종료 상태, 출력 해시, HEAD, 그 시점에 HEAD와 다른 파일의 git blob 해시(지워진 파일은 null)를 `.tracemark/runs.jsonl`에 덧붙이고, 실행 ID(X-01 …)를 `additionalContext`로 에이전트에게 알린다. 형식은 `docs/run_record.md` |
 | Evidence Binder | UserPromptSubmit Hook | 다음 프롬프트 때 Ledger의 새 Evidence를 `runs.jsonl`과 대조한다. 인용한 실행 ID가 없으면 "Unbacked", 실패한 실행을 통과로 인용하면 "불일치" note를 Ledger의 adapter 쓰기 길로 남기고 에이전트에게 알린다 |
 
 simple ledger의 코드, `config.json`의 kinds, 원장 형식은 바꾸지 않는다. Tracemark의 기록은 새 파일 `runs.jsonl`과 adapter 길의 `note`로만 들어간다. Stale 전파, 커밋 trailer, CI 검사는 다음 마일스톤이다(`docs/plan.md`).
@@ -19,7 +19,7 @@ simple ledger의 코드, `config.json`의 kinds, 원장 형식은 바꾸지 않�
 python -m tracemark install <프로젝트>
 ```
 
-`<프로젝트>/.claude/settings.json`에 Hook 셋을 더하고 `.gitignore`에 `.tracemark/state/`를 더한다. Ledger의 Hook은 그대로 둔다. Claude Code를 그 폴더에서 다시 띄우면 된다.
+`<프로젝트>/.claude/settings.json`에 Hook 셋을 더하고(이 명령을 돌린 Python으로 Hook을 부름) `.gitignore`에 `.tracemark/`를 더한다. simple ledger의 Stop Hook은 git이 무시하지 않는 파일의 변화를 보고 기록을 되묻기 때문에, `runs.jsonl`은 git 밖에 둔다. Ledger의 Hook은 그대로 둔다. Claude Code를 그 폴더에서 다시 띄우면 된다.
 
 에이전트는 셸 명령을 실행할 때마다 도구 결과 옆에서 `[Tracemark] 이 실행을 X-03로 기록함 (exit 0, 통과 ...)`을 받고, Evidence의 "검사한 것"에 `X-03 통과`처럼 인용한다.
 
@@ -46,10 +46,12 @@ python -m unittest discover tests                         단위 시험
 | `evidence/m1/` | 첫 마일스톤 점검의 출력 |
 | `docs/` | 계획, 마일스톤 기준과 결과 |
 | `vendor/simple_ledger.zip` | 10주차 강의 첨부 원본 (SHA-256 `c26e1d3f209c7391ed758146f2c5e4ae09605f7b3c044bae90a0328c80ee0638`) |
-| `work/` | 시연과 재생이 만드는 프로젝트 (git 제외) |
+| `work/` | 재생이 만드는 프로젝트와 Inspection용 worktree (git 제외). 시연 프로젝트는 이 저장소의 CLAUDE.md가 닿지 않도록 시스템 임시 폴더에 만든다 |
 
 ## 한계
 
 - 셸을 쓸 수 있는 에이전트가 `runs.jsonl`을 직접 고치는 일은 막지 못한다.
 - 시험 자체의 질(아무것도 확인하지 않는 시험)은 보지 않는다.
 - 대조는 다음 프롬프트 때 한다. 세션의 마지막 답에 남긴 Evidence는 다음 세션의 첫 프롬프트 때 대조된다.
+- Tracemark의 note는 simple ledger의 adapter 길로 들어가서 원장에는 `author: "agent"`로 남는다(그 commit 사건만 `author: "adapter"`). 라운드의 "Agent가 남긴 사건"과 뷰어에 에이전트의 note처럼 섞이고, 글머리 `[Tracemark]`와 `via: "tracemark"`로만 구별된다.
+- `runs.jsonl`은 아직 git 밖에 있다. 커밋과 함께 남기는 일은 4주 차의 Commit Binder에서 한다.

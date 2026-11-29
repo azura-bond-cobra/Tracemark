@@ -4,17 +4,21 @@ import json
 import os
 import re
 import subprocess
+import sys
 import time
+import uuid
 from pathlib import Path
 
 DIR = ".tracemark"
 RUNS = "runs.jsonl"
 SKIP_PREFIXES = (".ledger/", ".tracemark/", ".claude/", ".codex/", ".agents/")
+NOWIN = 0x08000000 if os.name == "nt" else 0
 
 
 def project_root(data=None):
     """The project is the folder Claude Code runs in (CLAUDE_PROJECT_DIR, else the hook's cwd)."""
-    root = os.environ.get("CLAUDE_PROJECT_DIR") or (data or {}).get("cwd") or os.getcwd()
+    data = data if isinstance(data, dict) else {}
+    root = os.environ.get("CLAUDE_PROJECT_DIR") or data.get("cwd") or os.getcwd()
     return Path(root).resolve()
 
 
@@ -28,11 +32,21 @@ def state_dir(root):
     return p
 
 
+def log(root, text):
+    try:
+        with open(state_dir(root) / "hook.log", "a", encoding="utf-8") as f:
+            f.write("%s %s\n" % (time.strftime("%Y-%m-%dT%H:%M:%S"), text))
+    except OSError:
+        pass
+
+
 def load_ledger_lib(root):
-    """Import the project's own .ledger/lib.py, unchanged, so paths, port and token are the ledger's."""
+    """Import the project's own .ledger/lib.py, unchanged, so paths, port and token are the ledger's.
+    No bytecode is written, so nothing appears inside .ledger/."""
     path = root / ".ledger" / "lib.py"
     if not path.exists():
         return None
+    sys.dont_write_bytecode = True
     spec = importlib.util.spec_from_file_location("ledger_lib", path)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
@@ -40,24 +54,29 @@ def load_ledger_lib(root):
 
 
 class Lock:
-    """A lock file next to runs.jsonl: PostToolUse runs concurrently for parallel tool calls."""
+    """A lock file in .tracemark/state/: PostToolUse runs concurrently for parallel tool calls.
+    The file holds this holder's token; only the holder removes it. A stale lock is moved aside with an
+    atomic rename, so of two waiters only the one whose rename succeeds goes on."""
 
     def __init__(self, root, name="runs.lock", wait=10.0, stale=30.0):
         self.path = state_dir(root) / name
         self.wait, self.stale = wait, stale
+        self.token = "%d-%s" % (os.getpid(), uuid.uuid4().hex)
 
     def __enter__(self):
         end = time.time() + self.wait
         while True:
             try:
                 fd = os.open(self.path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
-                os.write(fd, str(os.getpid()).encode())
+                os.write(fd, self.token.encode())
                 os.close(fd)
                 return self
-            except FileExistsError:
+            except (FileExistsError, PermissionError):
                 try:
                     if time.time() - self.path.stat().st_mtime > self.stale:
-                        self.path.unlink()
+                        aside = self.path.with_name(self.path.name + ".stale-" + uuid.uuid4().hex)
+                        os.rename(self.path, aside)
+                        os.unlink(aside)
                         continue
                 except OSError:
                     pass
@@ -67,24 +86,45 @@ class Lock:
 
     def __exit__(self, *exc):
         try:
-            self.path.unlink()
+            if self.path.read_text(encoding="utf-8") == self.token:
+                self.path.unlink()
         except OSError:
             pass
 
 
 def read_runs(root):
+    """(records, number of lines that could not be read)."""
     p = runs_path(root)
-    out = []
+    out, bad = [], 0
     if not p.exists():
-        return out
+        return out, bad
     for line in p.read_text(encoding="utf-8").splitlines():
         line = line.strip()
-        if line:
-            try:
-                out.append(json.loads(line))
-            except ValueError:
-                continue
-    return out
+        if not line:
+            continue
+        try:
+            out.append(json.loads(line))
+        except ValueError:
+            bad += 1
+    return out, bad
+
+
+def runs(root):
+    return read_runs(root)[0]
+
+
+def next_id(root, records):
+    """One more than the largest number ever given: the runs file and a counter in state/ both count,
+    so a damaged line or a runs file put back by git never hands out an id twice."""
+    nums = [int(r["id"][2:]) for r in records if str(r.get("id", "")).startswith("X-") and r["id"][2:].isdigit()]
+    counter = state_dir(root) / "counter"
+    try:
+        last = int(counter.read_text(encoding="utf-8").strip())
+    except (OSError, ValueError):
+        last = 0
+    n = max([last] + nums) + 1
+    counter.write_text(str(n), encoding="utf-8")
+    return "X-%02d" % n
 
 
 def append_run(root, record):
@@ -96,9 +136,14 @@ def append_run(root, record):
         os.fsync(f.fileno())
 
 
+SECRET_WORDS = r"(?:secret|token|passw(?:or)?d|passwd|pwd|pass|api[_-]?key|access[_-]?key|private[_-]?key|credential|auth)"
 SECRET_PATTERNS = [
-    (re.compile(r"(?i)\b(bearer)\s+[A-Za-z0-9._~+/=-]{8,}"), r"\1 ***"),
-    (re.compile(r"(?i)\b([A-Za-z0-9_]*(?:api[_-]?key|secret|token|password|passwd|pwd))(\s*[=:]\s*)(\"[^\"]*\"|'[^']*'|\S+)"), r"\1\2***"),
+    (re.compile(r"(?i)\b(bearer|basic)\s+[A-Za-z0-9._~+/=-]{6,}"), r"\1 ***"),
+    (re.compile(r"(?i)([\"']?[A-Za-z0-9_.-]*" + SECRET_WORDS + r"[A-Za-z0-9_.-]*[\"']?)(\s*[=:]\s*)(\"[^\"]*\"|'[^']*'|[^\s,;}]+)"), r"\1\2***"),
+    (re.compile(r"(?i)(--?[A-Za-z0-9-]*" + SECRET_WORDS + r"[A-Za-z0-9-]*)(\s+|=)(\"[^\"]*\"|'[^']*'|\S+)"), r"\1\2***"),
+    (re.compile(r"(?i)(\bcurl\b[^\n]*?\s-u\s+)(\S+)"), r"\1***"),
+    (re.compile(r"(?i)(\bmysql\b[^\n]*?\s-p)(\S+)"), r"\1***"),
+    (re.compile(r"(?i)(://)[^/\s:@]+:[^/\s@]+@"), r"\1***:***@"),
     (re.compile(r"\b(sk|pk|rk)-[A-Za-z0-9_-]{16,}"), r"\1-***"),
     (re.compile(r"\bgh[pousr]_[A-Za-z0-9]{20,}"), "gh*_***"),
     (re.compile(r"\bAKIA[0-9A-Z]{16}\b"), "AKIA***"),
@@ -117,10 +162,10 @@ def redact(text):
     return text
 
 
-def git(root, *args, timeout=10):
+def git(root, *args, timeout=10, stdin=None):
     try:
-        r = subprocess.run(["git", *args], cwd=root, capture_output=True, timeout=timeout,
-                           creationflags=0x08000000 if os.name == "nt" else 0)
+        r = subprocess.run(["git", "--no-optional-locks", *args], cwd=root, capture_output=True, timeout=timeout,
+                           input=stdin, creationflags=NOWIN)
     except (OSError, subprocess.TimeoutExpired):
         return None
     if r.returncode != 0:
@@ -134,11 +179,13 @@ def head(root):
 
 
 def changed_files(root):
-    """Files that differ from HEAD (modified, added, untracked), outside the ledger's and our own folders."""
-    out = git(root, "status", "--porcelain=v1", "-z", "--untracked-files=all")
+    """Paths that differ from HEAD when the hook runs (modified, added, deleted, untracked), relative to the
+    project, outside the ledger's and Tracemark's own folders. Deleted paths come back as (path, True)."""
+    out = git(root, "status", "--porcelain=v1", "-z", "--untracked-files=all", "--", ".")
     if out is None:
         return []
-    files, parts, i = [], out.split("\0"), 0
+    prefix = (git(root, "rev-parse", "--show-prefix") or "").strip()
+    files, parts, i = {}, out.split("\0"), 0
     while i < len(parts):
         item = parts[i]
         i += 1
@@ -147,18 +194,30 @@ def changed_files(root):
         code, path = item[:2], item[3:]
         if code[0] in "RC":
             i += 1
-        if "D" in code or path.startswith(SKIP_PREFIXES):
+        if prefix and path.startswith(prefix):
+            path = path[len(prefix):]
+        if path.startswith(SKIP_PREFIXES) or path.endswith("/"):
             continue
-        files.append(path)
-    return sorted(set(files))
+        files[path] = "D" in code
+    return sorted(files.items())
 
 
-def blob_hashes(root, paths):
-    """git blob ids of the working-tree contents, the same ids git would store."""
-    if not paths:
-        return {}
-    out = git(root, "hash-object", "--", *paths)
-    if out is None:
-        return {}
-    ids = out.split()
-    return dict(zip(paths, ids)) if len(ids) == len(paths) else {}
+def blob_hashes(root, changed):
+    """{path: git blob id of the working-tree content}; a deleted path or one that could not be hashed maps to
+    None, and the second value lists the paths whose hashing failed."""
+    paths = [p for p, deleted in changed if not deleted]
+    result = {p: None for p, deleted in changed}
+    failed = []
+    if paths:
+        out = git(root, "hash-object", "--stdin-paths", stdin=("\n".join(paths) + "\n").encode("utf-8"))
+        ids = out.split() if out is not None else []
+        if len(ids) == len(paths):
+            result.update(zip(paths, ids))
+        else:
+            for p in paths:
+                one = git(root, "hash-object", "--", p)
+                if one and one.strip():
+                    result[p] = one.strip()
+                else:
+                    failed.append(p)
+    return result, failed
