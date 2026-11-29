@@ -1,10 +1,10 @@
 # 재생 결과
 
-- 시각: 2026-11-30T02:24:08+09:00
-- Tracemark 커밋: 987ffa63ebe5a8b89ddacbc521e90ccef13c4544
+- 시각: 2026-11-30T02:27:07+09:00
+- Tracemark 커밋: e7d8a2bbb38d8d2b00f77b2feced07989418aa78
 - 기준 2: 인용 10건 그대로 10/10, 인용 없는 10건 Unbacked 10/10
 - 기준 3: 실패한 실행을 통과로 인용한 5건 불일치 5/5
-- 기준 4: {"zip_identical": true, "no_extra_ledger_files": true, "kinds_unchanged": true, "events_through_adapter": true, "receipts_match_notes": true, "tracemark_wrote": true}
+- 기준 4: {"zip_identical": true, "no_extra_ledger_files": true, "kinds_unchanged": true, "events_through_adapter": true, "receipts_match_notes": true, "notes_match_binder": true}
 
 | Evidence | 묶음 | 검사한 것 | Tracemark note | 맞음 |
 | --- | --- | --- | --- | --- |

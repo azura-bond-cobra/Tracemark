@@ -1,7 +1,7 @@
 {
- "time": "2026-11-30T02:24:08+09:00",
- "project": "replay-20261130-022400",
- "tracemark_commit": "987ffa63ebe5a8b89ddacbc521e90ccef13c4544",
+ "time": "2026-11-30T02:27:07+09:00",
+ "project": "replay-20261130-022659",
+ "tracemark_commit": "e7d8a2bbb38d8d2b00f77b2feced07989418aa78",
  "runs": {
   "pass": [
    "X-01",
@@ -46,6 +46,24 @@
   "commit_events": 1,
   "note_events": 15,
   "receipt_notes": 15,
+  "binder_checked": 25,
+  "binder_noted": [
+   "E-11",
+   "E-12",
+   "E-13",
+   "E-14",
+   "E-15",
+   "E-16",
+   "E-17",
+   "E-18",
+   "E-19",
+   "E-20",
+   "E-21",
+   "E-22",
+   "E-23",
+   "E-24",
+   "E-25"
+  ],
   "commit_authors": [
    "adapter"
   ],
@@ -59,7 +77,7 @@
    "kinds_unchanged": true,
    "events_through_adapter": true,
    "receipts_match_notes": true,
-   "tracemark_wrote": true
+   "notes_match_binder": true
   },
   "pass": true
  },
