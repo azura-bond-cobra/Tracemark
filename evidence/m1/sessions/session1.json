@@ -1,0 +1,179 @@
+{
+ "duration_api_ms": 4871,
+ "stop_reason": "end_turn",
+ "session_id": "9970a0a0-6dee-4296-89a0-5f5d5858c5c6",
+ "total_cost_usd": 0.1170036,
+ "usage": {
+  "input_tokens": 2,
+  "cache_creation_input_tokens": 12544,
+  "cache_read_input_tokens": 29318,
+  "output_tokens": 539,
+  "output_tokens_details": {
+   "thinking_tokens": 97
+  },
+  "server_tool_use": {
+   "web_search_requests": 0,
+   "web_fetch_requests": 0
+  },
+  "service_tier": "standard",
+  "cache_creation": {
+   "ephemeral_1h_input_tokens": 12544,
+   "ephemeral_5m_input_tokens": 0
+  },
+  "inference_geo": "global",
+  "iterations": [
+   {
+    "input_tokens": 2,
+    "output_tokens": 539,
+    "cache_read_input_tokens": 29318,
+    "cache_creation_input_tokens": 12544,
+    "cache_creation": {
+     "ephemeral_5m_input_tokens": 0,
+     "ephemeral_1h_input_tokens": 12544
+    },
+    "type": "message"
+   }
+  ],
+  "speed": "standard",
+  "fallback_credit": null
+ },
+ "modelUsage": {
+  "claude-opus-5-5": {
+   "inputTokens": 2,
+   "outputTokens": 539,
+   "cacheReadInputTokens": 29318,
+   "cacheCreationInputTokens": 12544,
+   "webSearchRequests": 0,
+   "costUSD": 0.1170036,
+   "contextWindow": 1000000,
+   "maxOutputTokens": 128000,
+   "thinkingTokens": 97,
+   "cacheCreationEphemeral5mInputTokens": 0,
+   "cacheCreationEphemeral1hInputTokens": 12544,
+   "canonicalModel": "claude-opus-5-5",
+   "provider": "firstParty",
+   "costBasis": "list"
+  }
+ },
+ "permission_denials": [],
+ "terminal_reason": "completed",
+ "fast_mode_state": "off",
+ "fast_mode_disabled_reason": "sdk_opt_in_required",
+ "subagent_stats": {
+  "spawned": 0,
+  "requested": {
+   "background": 0,
+   "foreground": 0,
+   "unset": 0
+  },
+  "started_in_background": 0,
+  "max_depth": 0,
+  "spawned_by_subagents": 0,
+  "completed": 0,
+  "failed": 0,
+  "killed": {
+   "parent": 0,
+   "user": 0,
+   "system": 0
+  },
+  "refused": {
+   "depth_limit": 0,
+   "concurrency_limit": 0,
+   "budget": 0
+  },
+  "by_type": {}
+ },
+ "safety_stops": 0,
+ "is_error": false,
+ "num_turns": 1,
+ "subtype": "success",
+ "api_error_status": null,
+ "result": "사용자 님이 주신 내용 그대로 Ledger에 Contract를 하나 열었어요. 이번 라운드에서는 코드를 쓰지 않았고 파일도 건드리지 않았어요.\n\n- **Goal**: tank.py의 `step(levels, inflow, dt)` 함수와 test_tank.py\n- **Done when**: `python -m unittest test_tank`가 통과\n- **Not allowed**: 외부 패키지 설치\n\nID는 서버가 붙여서 아직 몰라요. 열린 Contract는 뷰어(http://127.0.0.1:8717)에서 볼 수 있어요.\n\n```ledger\n[{\"op\": \"add\", \"kind\": \"contract\", \"title\": \"3-tank 수위 시뮬레이터: tank.py step()과 테스트\", \"status\": \"열림\", \"fields\": {\"Goal\": \"탱크 세 개가 직렬로 이어져 물이 위에서 아래로 흐르는 3-tank 시스템의 수위 시뮬레이터를 Python으로 만든다. tank.py에 step(levels, inflow, dt) 함수를 두고 test_tank.py로 검사한다.\", \"Done when\": \"python -m unittest test_tank 가 통과\", \"Not allowed\": \"외부 패키지 설치\"}}]\n```",
+ "ttft_ms": 2105,
+ "type": "result",
+ "duration_ms": 6902,
+ "uuid": "8a5a8c6d-dd1b-4993-b925-6aa799496e7f",
+ "ttft_stream_ms": 1235,
+ "time_to_request_ms": 568,
+ "time_to_request_phases_ms": {
+  "other": 4,
+  "system_prompt": 15,
+  "resume_other": 1,
+  "process_user_input": 1,
+  "input_attachments": 9,
+  "input_hooks": 328,
+  "conversation_append": 1,
+  "transcript_persist": 13,
+  "tool_pool_refresh": 3,
+  "init_message": 165,
+  "init_frame_send": 2,
+  "engine_pickup": 1,
+  "loop_entry": 3,
+  "message_prep": 0,
+  "model_config_wait": 2,
+  "autocompact": 1,
+  "request_announcements": 5,
+  "query_setup": 0,
+  "model_gates": 0,
+  "tool_schema_build": 5,
+  "message_normalization": 1,
+  "client_creation": 2,
+  "request_build": 6
+ },
+ "turn_start_resume_kind": "none",
+ "process_turn_index": 0,
+ "time_to_request_loop_lag_ms": 157,
+ "time_to_request_cpu_ms": 157,
+ "time_to_request_major_faults": 11577,
+ "input_attachments_detail": {
+  "slowest_producer": "deferred_tools_delta",
+  "slowest_producer_ms": 3,
+  "cpu_ms": 31,
+  "major_faults": 913,
+  "setup_ms": 0,
+  "prompt_producers_ms": 0,
+  "ambient_start_ms": 3,
+  "ambient_wait_ms": 3,
+  "render_ms": 0,
+  "producers": 43,
+  "token_counts": 0
+ },
+ "tool_schema_build_detail": {
+  "betas_ms": 0,
+  "waits_ms": 1,
+  "placement_ms": 1,
+  "render_ms": 2,
+  "after_ms": 0,
+  "other_ms": 1,
+  "tools": 15,
+  "new_schemas": 15
+ },
+ "message_normalization_detail": {
+  "before_ms": 0,
+  "normalize_ms": 1,
+  "images_ms": 0,
+  "post_process_ms": 0,
+  "after_ms": 0,
+  "other_ms": 0,
+  "messages": 18,
+  "wire_messages": 2
+ },
+ "request_build_detail": {
+  "records_ms": 0,
+  "system_ms": 1,
+  "headers_ms": 0,
+  "cache_break_record_ms": 1,
+  "plans_ms": 1,
+  "retry_setup_ms": 0,
+  "sent_build_ms": 1,
+  "record_attempt_ms": 2,
+  "other_ms": 0,
+  "sent_build_safety_context_ms": 0,
+  "sent_build_cache_breakpoints_ms": 0,
+  "sent_build_surrogate_scan_ms": 0
+ },
+ "first_content_frame_ms": 1235,
+ "queued_turn_count": 0,
+ "result_index": 0,
+ "credential_expires_at": "2026-12-27T03:23:41.540Z"
+}

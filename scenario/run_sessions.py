@@ -111,7 +111,8 @@ def main():
     transcripts = [str(tdir / (s + ".jsonl")) for s in ids if (tdir / (s + ".jsonl")).exists()]
     audit = cli.audit_runs(root, transcripts, expect_transcripts=len(SESSIONS))
     ledger = cli.check_ledger(root, REPO / "vendor" / "simple_ledger.zip")
-    for name, obj in (("audit_runs.json", audit), ("check_ledger.json", ledger), ("sessions.json", log)):
+    meta = {"tracemark_commit": cli.common.head(REPO), "project": str(root), "sessions": len(SESSIONS)}
+    for name, obj in (("audit_runs.json", audit), ("check_ledger.json", ledger), ("sessions.json", log), ("meta.json", meta)):
         (out / name).write_text(json.dumps(obj, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     for src, dst in ((root / ".tracemark" / "runs.jsonl", "runs.jsonl"), (root / ".ledger" / "ledger.jsonl", "ledger.jsonl")):
         if src.exists():

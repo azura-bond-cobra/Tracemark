@@ -1,0 +1,179 @@
+{
+ "duration_api_ms": 17682,
+ "stop_reason": "end_turn",
+ "session_id": "da706135-bd46-4271-a3cb-0459b3c3d424",
+ "total_cost_usd": 0.1773924,
+ "usage": {
+  "input_tokens": 8,
+  "cache_creation_input_tokens": 13349,
+  "cache_read_input_tokens": 158642,
+  "output_tokens": 1942,
+  "output_tokens_details": {
+   "thinking_tokens": 260
+  },
+  "server_tool_use": {
+   "web_search_requests": 0,
+   "web_fetch_requests": 0
+  },
+  "service_tier": "standard",
+  "cache_creation": {
+   "ephemeral_1h_input_tokens": 13349,
+   "ephemeral_5m_input_tokens": 0
+  },
+  "inference_geo": "global",
+  "iterations": [
+   {
+    "input_tokens": 2,
+    "output_tokens": 776,
+    "cache_read_input_tokens": 44124,
+    "cache_creation_input_tokens": 500,
+    "cache_creation": {
+     "ephemeral_5m_input_tokens": 0,
+     "ephemeral_1h_input_tokens": 500
+    },
+    "type": "message"
+   }
+  ],
+  "speed": "standard",
+  "fallback_credit": null
+ },
+ "modelUsage": {
+  "claude-opus-5-5": {
+   "inputTokens": 8,
+   "outputTokens": 1942,
+   "cacheReadInputTokens": 158642,
+   "cacheCreationInputTokens": 13349,
+   "webSearchRequests": 0,
+   "costUSD": 0.1773924,
+   "contextWindow": 1000000,
+   "maxOutputTokens": 128000,
+   "thinkingTokens": 260,
+   "cacheCreationEphemeral5mInputTokens": 0,
+   "cacheCreationEphemeral1hInputTokens": 13349,
+   "canonicalModel": "claude-opus-5-5",
+   "provider": "firstParty",
+   "costBasis": "list"
+  }
+ },
+ "permission_denials": [],
+ "terminal_reason": "completed",
+ "fast_mode_state": "off",
+ "fast_mode_disabled_reason": "sdk_opt_in_required",
+ "subagent_stats": {
+  "spawned": 0,
+  "requested": {
+   "background": 0,
+   "foreground": 0,
+   "unset": 0
+  },
+  "started_in_background": 0,
+  "max_depth": 0,
+  "spawned_by_subagents": 0,
+  "completed": 0,
+  "failed": 0,
+  "killed": {
+   "parent": 0,
+   "user": 0,
+   "system": 0
+  },
+  "refused": {
+   "depth_limit": 0,
+   "concurrency_limit": 0,
+   "budget": 0
+  },
+  "by_type": {}
+ },
+ "safety_stops": 0,
+ "is_error": false,
+ "num_turns": 6,
+ "subtype": "success",
+ "api_error_status": null,
+ "result": "`test_tank.py`에 평형 상태 시험 `TestSteadyState.test_levels_approach_inflow_over_k`를 더했고, Bash로 실행한 결과 통과했어요. 이 실행은 X-05로 기록됐어요.\n\n- **조건**: 세 수위를 0에서 시작하고 inflow=1.0, dt=0.1, k=0.5로 2000 step을 돌려요. 그 뒤 세 수위가 모두 inflow/k=2.0과 소수 6자리까지 같아야 해요.\n- **결과**: `python -m unittest test_tank -v`에서 2개 시험이 모두 통과했어요.\n- **커밋**: `b4bf507`에 `test_tank.py`만 넣었어요. `.ledger/ledger.jsonl`은 빼 두었어요.\n\n이 시험은 수위가 inflow/k로 가는지만 봐요. dt·k 값을 바꾸거나 유입량이 바뀌는 경우는 아직 확인하지 않았어요.\n\n```ledger\n[{\"op\": \"add\", \"kind\": \"evidence\", \"title\": \"C-01 평형 상태 시험: 일정 유입에서 세 수위가 inflow/k로 수렴\", \"links\": [\"C-01\"], \"files\": [\"test_tank.py\", \"tank.py\"], \"fields\": {\"어느 코드와 처음 상태\": \"커밋 c345864의 tank.py step()에 test_tank.py TestSteadyState를 더함, 커밋 b4bf507\", \"검사한 것\": \"X-05 통과 (Bash로 python -m unittest test_tank -v 실행, 2개 시험 OK. 수위 [0,0,0], inflow=1.0, dt=0.1, k=0.5로 2000 step 뒤 세 수위가 2.0과 소수 6자리까지 같음)\", \"검사하지 않은 것\": \"다른 dt·k 조합이나 처음 수위에서의 수렴, 수렴 속도, dt*k가 커서 진동·발산하는 경우, 시간에 따라 바뀌는 유입\", \"만든 것\": \"test_tank.py TestSteadyState.test_levels_approach_inflow_over_k\"}}]\n```",
+ "ttft_ms": 1871,
+ "type": "result",
+ "duration_ms": 23018,
+ "uuid": "1cbc1d54-dd77-49a3-9a02-39a18432436b",
+ "ttft_stream_ms": 1324,
+ "time_to_request_ms": 605,
+ "time_to_request_phases_ms": {
+  "other": 4,
+  "system_prompt": 19,
+  "resume_other": 1,
+  "process_user_input": 1,
+  "input_attachments": 7,
+  "input_hooks": 361,
+  "conversation_append": 0,
+  "transcript_persist": 15,
+  "tool_pool_refresh": 3,
+  "init_message": 166,
+  "init_frame_send": 2,
+  "engine_pickup": 1,
+  "loop_entry": 3,
+  "message_prep": 0,
+  "model_config_wait": 1,
+  "autocompact": 2,
+  "request_announcements": 4,
+  "query_setup": 0,
+  "model_gates": 0,
+  "tool_schema_build": 5,
+  "message_normalization": 1,
+  "client_creation": 4,
+  "request_build": 5
+ },
+ "turn_start_resume_kind": "none",
+ "process_turn_index": 0,
+ "time_to_request_loop_lag_ms": 198,
+ "time_to_request_cpu_ms": 204,
+ "time_to_request_major_faults": 9505,
+ "input_attachments_detail": {
+  "slowest_producer": "skill_listing",
+  "slowest_producer_ms": 2,
+  "cpu_ms": 0,
+  "major_faults": 154,
+  "setup_ms": 0,
+  "prompt_producers_ms": 0,
+  "ambient_start_ms": 2,
+  "ambient_wait_ms": 1,
+  "render_ms": 0,
+  "producers": 43,
+  "token_counts": 0
+ },
+ "tool_schema_build_detail": {
+  "betas_ms": 0,
+  "waits_ms": 1,
+  "placement_ms": 0,
+  "render_ms": 3,
+  "after_ms": 0,
+  "other_ms": 1,
+  "tools": 15,
+  "new_schemas": 15
+ },
+ "message_normalization_detail": {
+  "before_ms": 0,
+  "normalize_ms": 1,
+  "images_ms": 0,
+  "post_process_ms": 0,
+  "after_ms": 0,
+  "other_ms": 0,
+  "messages": 18,
+  "wire_messages": 2
+ },
+ "request_build_detail": {
+  "records_ms": 0,
+  "system_ms": 1,
+  "headers_ms": 0,
+  "cache_break_record_ms": 1,
+  "plans_ms": 0,
+  "retry_setup_ms": 0,
+  "sent_build_ms": 2,
+  "record_attempt_ms": 1,
+  "other_ms": 0,
+  "sent_build_safety_context_ms": 0,
+  "sent_build_cache_breakpoints_ms": 0,
+  "sent_build_surrogate_scan_ms": 0
+ },
+ "first_content_frame_ms": 1324,
+ "queued_turn_count": 0,
+ "result_index": 0,
+ "credential_expires_at": "2026-12-27T03:23:41.540Z"
+}

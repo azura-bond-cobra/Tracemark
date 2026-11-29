@@ -1,0 +1,86 @@
+{
+ "project": "~\\AppData\\Local\\Temp\\tracemark-demo\\three-tank-20261130-022415",
+ "transcripts": [
+  "9970a0a0-6dee-4296-89a0-5f5d5858c5c6.jsonl",
+  "cf8df5ac-53f5-4915-9701-905b3564a4b3.jsonl",
+  "da706135-bd46-4271-a3cb-0459b3c3d424.jsonl",
+  "20acabc3-0c8e-4bd7-964f-4f37f12283fc.jsonl"
+ ],
+ "shell_calls": 6,
+ "cancelled_excluded": 0,
+ "missing": [],
+ "status_mismatch": [],
+ "statuses": {
+  "pass": 5,
+  "fail": 1,
+  "error": 0
+ },
+ "tools": {
+  "Bash": 3,
+  "PowerShell": 3
+ },
+ "conditions": {
+  "no_missing": true,
+  "no_status_mismatch": true,
+  "a_failed_call": true,
+  "bash_and_powershell": true,
+  "all_transcripts": true
+ },
+ "pass": true,
+ "rows": [
+  {
+   "transcript": "cf8df5ac-53f5-4915-9701-905b3564a4b3.jsonl",
+   "tool_use_id": "toolu_01HQfEU6Z6Zt9PV2MxCtwCb3",
+   "tool": "Bash",
+   "command": "cd \"~/AppData/Local/Temp/tracemark-demo/three-tank-20261130-022415\" && python -m unittest test_tank",
+   "expected": "fail",
+   "run_id": "X-01",
+   "run_status": "fail"
+  },
+  {
+   "transcript": "cf8df5ac-53f5-4915-9701-905b3564a4b3.jsonl",
+   "tool_use_id": "toolu_01SUKr18ctLyhE7c4XB9bCKW",
+   "tool": "PowerShell",
+   "command": "python -m unittest test_tank",
+   "expected": "pass",
+   "run_id": "X-02",
+   "run_status": "pass"
+  },
+  {
+   "transcript": "cf8df5ac-53f5-4915-9701-905b3564a4b3.jsonl",
+   "tool_use_id": "toolu_014V1pg8VhZ7LCcL3SayN37n",
+   "tool": "PowerShell",
+   "command": "git config --local user.name; git config --local user.email; git status --short",
+   "expected": "pass",
+   "run_id": "X-03",
+   "run_status": "pass"
+  },
+  {
+   "transcript": "cf8df5ac-53f5-4915-9701-905b3564a4b3.jsonl",
+   "tool_use_id": "toolu_01YaWwZVDnBtSrc2mBtYzxH9",
+   "tool": "PowerShell",
+   "command": "git add tank.py test_tank.py; git commit -q -m @'\nC-01: add the 3-tank step function and a mass-conservation test so the",
+   "expected": "pass",
+   "run_id": "X-04",
+   "run_status": "pass"
+  },
+  {
+   "transcript": "da706135-bd46-4271-a3cb-0459b3c3d424.jsonl",
+   "tool_use_id": "toolu_0166cRw4WHjrB65QzoeioaRk",
+   "tool": "Bash",
+   "command": "cd \"~/AppData/Local/Temp/tracemark-demo/three-tank-20261130-022415\" && python -m unittest test_tank -v",
+   "expected": "pass",
+   "run_id": "X-05",
+   "run_status": "pass"
+  },
+  {
+   "transcript": "da706135-bd46-4271-a3cb-0459b3c3d424.jsonl",
+   "tool_use_id": "toolu_01M2n5RRo885KS7u7dCvRw2q",
+   "tool": "Bash",
+   "command": "cd \"~/AppData/Local/Temp/tracemark-demo/three-tank-20261130-022415\" && git status --short && git add test_tank.py && git",
+   "expected": "pass",
+   "run_id": "X-06",
+   "run_status": "pass"
+  }
+ ]
+}

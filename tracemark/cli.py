@@ -9,9 +9,10 @@ python -m tracemark audit-runs <project> [--transcript F ...] [--expect-transcri
         tools were used, and (with --expect-transcripts) every expected transcript was read
 python -m tracemark check-ledger <project> --zip <simple_ledger.zip> [--json OUT]
         milestone check 4: the project's .ledger code is byte-identical to the zip with no extra code files, the
-        kinds in config.json equal config.default.json, and every ledger event Tracemark caused came through the
+        kinds in config.json equal config.default.json, every ledger event Tracemark caused came through the
         adapter path (commit events: author adapter, via tracemark; the notes they carry: via tracemark,
-        client tracemark; every note that starts with [Tracemark] is one of them)
+        client tracemark; every note that starts with [Tracemark] is one of them), and the Evidence the binder
+        judged as needing a note (.tracemark/state/checked.json) are exactly the ones that got one
 """
 import argparse
 import hashlib
@@ -189,12 +190,19 @@ def check_ledger(project, zip_path):
     bad += [e["seq"] for e in notes if e.get("via") != "tracemark" or e.get("client") != "tracemark"]
     bad += [e["seq"] for e in other]
     receipt_notes = sum(1 for c in commits for r in c.get("receipt", []) if r.get("op") == "note")
+    try:
+        checked = json.loads((project / common.DIR / "state" / "checked.json").read_text(encoding="utf-8"))["evidence"]
+    except (OSError, ValueError, KeyError):
+        checked = {}
+    judged_note = sorted(k for k, v in checked.items() if v.get("result") == "note")
+    noted = sorted({e["id"] for e in notes})
     conditions = {"zip_identical": not diffs, "no_extra_ledger_files": not extra, "kinds_unchanged": kinds_same,
                   "events_through_adapter": not bad, "receipts_match_notes": receipt_notes == len(notes),
-                  "tracemark_wrote": len(commits) > 0}
+                  "notes_match_binder": judged_note == noted}
     return {"project": str(project), "zip_files_identical": same, "zip_diffs": diffs, "extra_ledger_files": extra,
             "kinds_unchanged": kinds_same, "tracemark_events": len(marked), "commit_events": len(commits),
-            "note_events": len(notes), "receipt_notes": receipt_notes,
+            "note_events": len(notes), "receipt_notes": receipt_notes, "binder_checked": len(checked),
+            "binder_noted": judged_note,
             "commit_authors": sorted({e.get("author") for e in commits}),
             "note_authors": sorted({e.get("author") for e in notes}),
             "bad_events": bad, "conditions": conditions, "pass": all(conditions.values())}

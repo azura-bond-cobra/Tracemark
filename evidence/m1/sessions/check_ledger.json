@@ -1,0 +1,25 @@
+{
+ "project": "~\\AppData\\Local\\Temp\\tracemark-demo\\three-tank-20261130-022415",
+ "zip_files_identical": 14,
+ "zip_diffs": [],
+ "extra_ledger_files": [],
+ "kinds_unchanged": true,
+ "tracemark_events": 0,
+ "commit_events": 0,
+ "note_events": 0,
+ "receipt_notes": 0,
+ "binder_checked": 2,
+ "binder_noted": [],
+ "commit_authors": [],
+ "note_authors": [],
+ "bad_events": [],
+ "conditions": {
+  "zip_identical": true,
+  "no_extra_ledger_files": true,
+  "kinds_unchanged": true,
+  "events_through_adapter": true,
+  "receipts_match_notes": true,
+  "notes_match_binder": true
+ },
+ "pass": true
+}

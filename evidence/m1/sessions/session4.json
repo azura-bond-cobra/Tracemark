@@ -1,0 +1,179 @@
+{
+ "duration_api_ms": 6629,
+ "stop_reason": "end_turn",
+ "session_id": "20acabc3-0c8e-4bd7-964f-4f37f12283fc",
+ "total_cost_usd": 0.093771,
+ "usage": {
+  "input_tokens": 2,
+  "cache_creation_input_tokens": 9096,
+  "cache_read_input_tokens": 31275,
+  "output_tokens": 737,
+  "output_tokens_details": {
+   "thinking_tokens": 51
+  },
+  "server_tool_use": {
+   "web_search_requests": 0,
+   "web_fetch_requests": 0
+  },
+  "service_tier": "standard",
+  "cache_creation": {
+   "ephemeral_1h_input_tokens": 9096,
+   "ephemeral_5m_input_tokens": 0
+  },
+  "inference_geo": "global",
+  "iterations": [
+   {
+    "input_tokens": 2,
+    "output_tokens": 737,
+    "cache_read_input_tokens": 31275,
+    "cache_creation_input_tokens": 9096,
+    "cache_creation": {
+     "ephemeral_5m_input_tokens": 0,
+     "ephemeral_1h_input_tokens": 9096
+    },
+    "type": "message"
+   }
+  ],
+  "speed": "standard",
+  "fallback_credit": null
+ },
+ "modelUsage": {
+  "claude-opus-5-5": {
+   "inputTokens": 2,
+   "outputTokens": 737,
+   "cacheReadInputTokens": 31275,
+   "cacheCreationInputTokens": 9096,
+   "webSearchRequests": 0,
+   "costUSD": 0.093771,
+   "contextWindow": 1000000,
+   "maxOutputTokens": 128000,
+   "thinkingTokens": 51,
+   "cacheCreationEphemeral5mInputTokens": 0,
+   "cacheCreationEphemeral1hInputTokens": 9096,
+   "canonicalModel": "claude-opus-5-5",
+   "provider": "firstParty",
+   "costBasis": "list"
+  }
+ },
+ "permission_denials": [],
+ "terminal_reason": "completed",
+ "fast_mode_state": "off",
+ "fast_mode_disabled_reason": "sdk_opt_in_required",
+ "subagent_stats": {
+  "spawned": 0,
+  "requested": {
+   "background": 0,
+   "foreground": 0,
+   "unset": 0
+  },
+  "started_in_background": 0,
+  "max_depth": 0,
+  "spawned_by_subagents": 0,
+  "completed": 0,
+  "failed": 0,
+  "killed": {
+   "parent": 0,
+   "user": 0,
+   "system": 0
+  },
+  "refused": {
+   "depth_limit": 0,
+   "concurrency_limit": 0,
+   "budget": 0
+  },
+  "by_type": {}
+ },
+ "safety_stops": 0,
+ "is_error": false,
+ "num_turns": 1,
+ "subtype": "success",
+ "api_error_status": null,
+ "result": "세션 시작 때 받은 Ledger 안내를 바탕으로 정리했어요. 셸은 실행하지 않았고 파일도 열지 않았어요. 안내문에서 \"검사한 것\"과 \"검사하지 않은 것\" 일부가 잘려 있었는데, 잘린 부분은 짐작으로 채우지 않았어요.\n\n**Contract**\n- **C-01** 3-tank 수위 시뮬레이터 (`tank.py`의 `step()`와 테스트): 아직 열려 있어요. `python -m unittest test_tank`가 통과하면 끝나요. 커밋 44ecc78에서 만들었어요.\n\n**Evidence**\n- **E-01** (C-01, 커밋 c345864): 물의 양이 보존되는지 시험했어요. 기대값을 일부러 -0.25로 넣어 먼저 실패하는 것을 봤고, 그다음 통과했어요. 유입이 0이 아닐 때의 보존, 여러 step을 누적했을 때, dt나 k가 커서 수위가 음수가 되는 경우, 입력 길이가 3이 아닌 경우는 아직 시험하지 않았어요.\n- **E-02** (C-01, 커밋 b4bf507): 유입을 일정하게 주면 세 수위가 inflow/k로 수렴하는 것을 확인했어요. `-v`로 돌렸을 때 시험 2개가 모두 통과했어요. 이번 라운드에서 Tracemark가 E-02가 인용한 실행 기록과 맞는다고 확인했어요. 다른 dt·k 조합이나 다른 처음 수위, 수렴 속도, dt*k가 커서 진동하거나 발산하는 경우, 시간에 따라 바뀌는 유입은 아직 시험하지 않았어요.\n\n이번 라운드는 조회만 했고 새로 정하거나 수행한 일이 없어서 ledger 블록은 남기지 않았어요.",
+ "ttft_ms": 1854,
+ "type": "result",
+ "duration_ms": 9721,
+ "uuid": "4425bc01-d198-4f57-9265-2a2a4b5c79ca",
+ "ttft_stream_ms": 1385,
+ "time_to_request_ms": 680,
+ "time_to_request_phases_ms": {
+  "other": 4,
+  "system_prompt": 17,
+  "resume_other": 0,
+  "process_user_input": 2,
+  "input_attachments": 7,
+  "input_hooks": 416,
+  "conversation_append": 1,
+  "transcript_persist": 14,
+  "tool_pool_refresh": 3,
+  "init_message": 166,
+  "init_frame_send": 3,
+  "engine_pickup": 0,
+  "loop_entry": 3,
+  "message_prep": 0,
+  "model_config_wait": 2,
+  "autocompact": 1,
+  "request_announcements": 6,
+  "query_setup": 1,
+  "model_gates": 0,
+  "tool_schema_build": 5,
+  "message_normalization": 2,
+  "client_creation": 5,
+  "request_build": 22
+ },
+ "turn_start_resume_kind": "none",
+ "process_turn_index": 0,
+ "time_to_request_loop_lag_ms": 172,
+ "time_to_request_cpu_ms": 296,
+ "time_to_request_major_faults": 12667,
+ "input_attachments_detail": {
+  "slowest_producer": "skill_listing",
+  "slowest_producer_ms": 2,
+  "cpu_ms": 15,
+  "major_faults": 863,
+  "setup_ms": 0,
+  "prompt_producers_ms": 0,
+  "ambient_start_ms": 3,
+  "ambient_wait_ms": 2,
+  "render_ms": 0,
+  "producers": 43,
+  "token_counts": 0
+ },
+ "tool_schema_build_detail": {
+  "betas_ms": 0,
+  "waits_ms": 1,
+  "placement_ms": 1,
+  "render_ms": 3,
+  "after_ms": 0,
+  "other_ms": 0,
+  "tools": 15,
+  "new_schemas": 15
+ },
+ "message_normalization_detail": {
+  "before_ms": 0,
+  "normalize_ms": 1,
+  "images_ms": 0,
+  "post_process_ms": 1,
+  "after_ms": 0,
+  "other_ms": 0,
+  "messages": 18,
+  "wire_messages": 2
+ },
+ "request_build_detail": {
+  "records_ms": 0,
+  "system_ms": 1,
+  "headers_ms": 0,
+  "cache_break_record_ms": 1,
+  "plans_ms": 1,
+  "retry_setup_ms": 0,
+  "sent_build_ms": 2,
+  "record_attempt_ms": 17,
+  "other_ms": 0,
+  "sent_build_safety_context_ms": 0,
+  "sent_build_cache_breakpoints_ms": 0,
+  "sent_build_surrogate_scan_ms": 1
+ },
+ "first_content_frame_ms": 1385,
+ "queued_turn_count": 0,
+ "result_index": 0,
+ "credential_expires_at": "2026-12-27T03:23:41.540Z"
+}
