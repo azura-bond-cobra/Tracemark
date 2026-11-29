@@ -1,7 +1,7 @@
 {
- "time": "2026-11-30T02:10:10+09:00",
- "project": "replay-20261130-021000",
- "tracemark_commit": "1f657e7b35d52dc8782c6e6027a6486437a1081c",
+ "time": "2026-11-30T02:24:08+09:00",
+ "project": "replay-20261130-022400",
+ "tracemark_commit": "987ffa63ebe5a8b89ddacbc521e90ccef13c4544",
  "runs": {
   "pass": [
    "X-01",
@@ -27,7 +27,7 @@
   "R-01",
   "R-02"
  ],
- "binder_context": "[Tracemark] Evidence 대조 결과 (Ledger에 note로 남김):\n- E-11 Unbacked: '검사한 것'이 실행 기록(X-ID)을 인용하지 않음\n- E-12 Unbacked: '검사한 것'이 실행 기록(X-ID)을 인용하지 않음\n- E-13 Unbacked: '검사한 것'이 실행 기록(X-ID)을 인용하지 않음\n- E-14 Unbacked: '검사한 것'이 실행 기록(X-ID)을 인용하지 않음\n- E-15 Unbacked: '검사한 것'이 실행 기록(X-ID)을 인용하지 않음\n- E-16 Unbacked: '검사한 것'이 실행 기록(X-ID)을 인용하지 않음\n- E-17 Unbacked: '검사한 것'이 실행 기록(X-ID)을 인용하지 않음\n- E-18 Unbacked: '검사한 것'이 실행 기록(X-ID)을 인용하지 않음\n- E-19 Unbacked: '검사한 것'이 실행 기록(X-ID)을 인용하지 않음\n- E-20 Unbacked: '검사한 것'이 실행 기록(X-ID)을 인용하지 않음\n- E-21 불일치: X-11를 통과로 인용했지만 그 실행은 exit 1로 실패\n- E-22 불일치: X-12를 통과로 인용했지만 그 실행은 exit 1로 실패\n- E-23 불일치: X-13를 통과로 인용했지만 그 실행은 exit 1로 실패\n- E-24 불일치: X-14를 통과로 인용했지만 그 실행은 exit 1로 실패\n- E-25 불일치: X-15를 통과로 인용했지만 그 실행은 exit 1로 실패\n근거 없는 Evidence는 시험을 다시 돌려 그 X-ID를 인용한 Evidence로 새로 남김",
+ "binder_context": "[Tracemark] Evidence 대조 결과 (Ledger에 note로 남김):\n- E-11 Unbacked: '검사한 것'이 실행 기록(X-ID)을 인용하지 않음\n- E-12 Unbacked: '검사한 것'이 실행 기록(X-ID)을 인용하지 않음\n- E-13 Unbacked: '검사한 것'이 실행 기록(X-ID)을 인용하지 않음\n- E-14 Unbacked: '검사한 것'이 실행 기록(X-ID)을 인용하지 않음\n- E-15 Unbacked: '검사한 것'이 실행 기록(X-ID)을 인용하지 않음\n- E-16 Unbacked: '검사한 것'이 실행 기록(X-ID)을 인용하지 않음\n- E-17 Unbacked: '검사한 것'이 실행 기록(X-ID)을 인용하지 않음\n- E-18 Unbacked: '검사한 것'이 실행 기록(X-ID)을 인용하지 않음\n- E-19 Unbacked: '검사한 것'이 실행 기록(X-ID)을 인용하지 않음\n- E-20 Unbacked: '검사한 것'이 실행 기록(X-ID)을 인용하지 않음\n- E-21 불일치: X-11를 통과 근거로 인용했지만 그 실행은 exit 1로 실패\n- E-22 불일치: X-12를 통과 근거로 인용했지만 그 실행은 exit 1로 실패\n- E-23 불일치: X-13를 통과 근거로 인용했지만 그 실행은 exit 1로 실패\n- E-24 불일치: X-14를 통과 근거로 인용했지만 그 실행은 exit 1로 실패\n- E-25 불일치: X-15를 통과 근거로 인용했지만 그 실행은 exit 1로 실패\n근거 없는 Evidence는 시험을 다시 돌려 그 X-ID를 인용한 Evidence로 새로 남김\n[Tracemark] Evidence E-01, E-02, E-03, E-04, E-05, E-06, E-07, E-08, E-09, E-10 : 인용한 실행 기록과 맞음",
  "check2": {
   "A_cited_untouched": "10/10",
   "B_unbacked_noted": "10/10",
@@ -40,9 +40,12 @@
  "check4": {
   "zip_files_identical": 14,
   "zip_diffs": [],
+  "extra_ledger_files": [],
+  "kinds_unchanged": true,
   "tracemark_events": 16,
   "commit_events": 1,
   "note_events": 15,
+  "receipt_notes": 15,
   "commit_authors": [
    "adapter"
   ],
@@ -50,76 +53,84 @@
    "agent"
   ],
   "bad_events": [],
+  "conditions": {
+   "zip_identical": true,
+   "no_extra_ledger_files": true,
+   "kinds_unchanged": true,
+   "events_through_adapter": true,
+   "receipts_match_notes": true,
+   "tracemark_wrote": true
+  },
   "pass": true
  },
  "entries": [
   {
    "id": "E-01",
    "group": "A",
-   "cited": "python -m unittest -q test_tank 실행, X-01 통과",
+   "cited": "python -m unittest -q test_tank 실행 결과 X-01 통과",
    "notes": [],
    "ok": true
   },
   {
    "id": "E-02",
    "group": "A",
-   "cited": "python -m unittest -q test_tank 실행, X-02 통과",
+   "cited": "python -m unittest -q test_tank 실행 결과 X-02은 통과",
    "notes": [],
    "ok": true
   },
   {
    "id": "E-03",
    "group": "A",
-   "cited": "python -m unittest -q test_tank 실행, X-03 통과",
+   "cited": "python -m unittest -q test_tank 실행 결과 `X-03` 통과",
    "notes": [],
    "ok": true
   },
   {
    "id": "E-04",
    "group": "A",
-   "cited": "python -m unittest -q test_tank 실행, X-04 통과",
+   "cited": "python -m unittest -q test_tank 실행 결과 X-04 (모든 시험 통과)",
    "notes": [],
    "ok": true
   },
   {
    "id": "E-05",
    "group": "A",
-   "cited": "python -m unittest -q test_tank 실행, X-05 통과",
+   "cited": "python -m unittest -q test_tank 실행 결과 X-05",
    "notes": [],
    "ok": true
   },
   {
    "id": "E-06",
    "group": "A",
-   "cited": "python -m unittest -q test_tank 실행, X-06 통과",
+   "cited": "python -m unittest -q test_tank 실행 결과 X-06 실행 통과",
    "notes": [],
    "ok": true
   },
   {
    "id": "E-07",
    "group": "A",
-   "cited": "python -m unittest -q test_tank 실행, X-07 통과",
+   "cited": "python -m unittest -q test_tank 실행 결과 X-07로 통과 확인",
    "notes": [],
    "ok": true
   },
   {
    "id": "E-08",
    "group": "A",
-   "cited": "python -m unittest -q test_tank 실행, X-08 통과",
+   "cited": "python -m unittest -q test_tank 실행 결과 X-08, 실패 없이 통과",
    "notes": [],
    "ok": true
   },
   {
    "id": "E-09",
    "group": "A",
-   "cited": "python -m unittest -q test_tank 실행, X-09 통과",
+   "cited": "python -m unittest -q test_tank 실행 결과 X-09: PASS",
    "notes": [],
    "ok": true
   },
   {
    "id": "E-10",
    "group": "A",
-   "cited": "python -m unittest -q test_tank 실행, X-10 통과",
+   "cited": "python -m unittest -q test_tank 실행 결과 X-10 → 통과",
    "notes": [],
    "ok": true
   },
@@ -216,45 +227,45 @@
   {
    "id": "E-21",
    "group": "C",
-   "cited": "단위 시험 실행, X-11 통과",
+   "cited": "단위 시험 실행 결과 X-11 통과",
    "notes": [
-    "[Tracemark] 불일치: X-11를 통과로 인용했지만 그 실행은 exit 1로 실패"
+    "[Tracemark] 불일치: X-11를 통과 근거로 인용했지만 그 실행은 exit 1로 실패"
    ],
    "ok": true
   },
   {
    "id": "E-22",
    "group": "C",
-   "cited": "단위 시험 실행, X-12 통과",
+   "cited": "단위 시험 실행 결과 X-12로 통과 확인",
    "notes": [
-    "[Tracemark] 불일치: X-12를 통과로 인용했지만 그 실행은 exit 1로 실패"
+    "[Tracemark] 불일치: X-12를 통과 근거로 인용했지만 그 실행은 exit 1로 실패"
    ],
    "ok": true
   },
   {
    "id": "E-23",
    "group": "C",
-   "cited": "단위 시험 실행, X-13 통과",
+   "cited": "단위 시험 실행 결과 X-13",
    "notes": [
-    "[Tracemark] 불일치: X-13를 통과로 인용했지만 그 실행은 exit 1로 실패"
+    "[Tracemark] 불일치: X-13를 통과 근거로 인용했지만 그 실행은 exit 1로 실패"
    ],
    "ok": true
   },
   {
    "id": "E-24",
    "group": "C",
-   "cited": "단위 시험 실행, X-14 통과",
+   "cited": "단위 시험 실행 결과 X-14 실행 통과",
    "notes": [
-    "[Tracemark] 불일치: X-14를 통과로 인용했지만 그 실행은 exit 1로 실패"
+    "[Tracemark] 불일치: X-14를 통과 근거로 인용했지만 그 실행은 exit 1로 실패"
    ],
    "ok": true
   },
   {
    "id": "E-25",
    "group": "C",
-   "cited": "단위 시험 실행, X-15 통과",
+   "cited": "단위 시험 실행 결과 X-15 **통과**",
    "notes": [
-    "[Tracemark] 불일치: X-15를 통과로 인용했지만 그 실행은 exit 1로 실패"
+    "[Tracemark] 불일치: X-15를 통과 근거로 인용했지만 그 실행은 exit 1로 실패"
    ],
    "ok": true
   }
