@@ -55,3 +55,4 @@ python -m unittest discover tests                         단위 시험
 - 대조는 다음 프롬프트 때 한다. 세션의 마지막 답에 남긴 Evidence는 다음 세션의 첫 프롬프트 때 대조된다.
 - Tracemark의 note는 simple ledger의 adapter 길로 들어가서 원장에는 `author: "agent"`로 남는다(그 commit 사건만 `author: "adapter"`). 라운드의 "Agent가 남긴 사건"과 뷰어에 에이전트의 note처럼 섞이고, 글머리 `[Tracemark]`와 `via: "tracemark"`로만 구별된다.
 - `runs.jsonl`은 아직 git 밖에 있다. 커밋과 함께 남기는 일은 4주 차의 Commit Binder에서 한다.
+- 낡은 잠금을 치울 때 두 대기자가 겹치면 둘 다 들어갈 수 있다(Inspection 2회차 지적 19). 30초 넘게 잠금을 쥔 Hook이 있을 때만 생긴다.
