@@ -1,3 +1,5 @@
+import contextlib
+import io
 import json
 import os
 import subprocess
@@ -11,7 +13,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
 
-from tracemark import binder, cli, common, recorder  # noqa: E402
+from tracemark import binder, cli, commit, common, recorder  # noqa: E402
 
 
 def git_project():
@@ -185,6 +187,119 @@ class HookTest(unittest.TestCase):
                                          "tool_use_id": "h1", "tool_response": {"stdout": ""}}))
         self.assertEqual(r.returncode, 0)
         self.assertIn("X-01", json.loads(r.stdout)["hookSpecificOutput"]["additionalContext"])
+
+
+def git(d, *args, check=True):
+    return subprocess.run(["git", *args], cwd=d, capture_output=True, text=True, encoding="utf-8", check=check)
+
+
+def ledger_fixture(d):
+    """C-01 open (no files), E-01 supports C-01 and lists a.py, C-02 closed and lists a.py, E-02 lists other.py."""
+    (d / ".ledger").mkdir()
+    kinds = [{"key": "contract", "closed": ["완료", "중단"]}, {"key": "evidence", "closed": []}]
+    (d / ".ledger" / "config.json").write_text(json.dumps({"kinds": kinds}), encoding="utf-8")
+    events = [
+        {"ev": "add", "id": "C-01", "kind": "contract", "status": "열림", "links": [], "files": [], "seq": 1},
+        [{"ev": "add", "id": "E-01", "kind": "evidence", "links": ["C-01"], "files": ["a.py"], "seq": 2}],
+        {"ev": "add", "id": "C-02", "kind": "contract", "status": "열림", "files": ["a.py"], "seq": 3},
+        {"ev": "set", "id": "C-02", "fields": {"status": "완료"}, "seq": 4},
+        {"ev": "add", "id": "E-02", "kind": "evidence", "links": [], "files": ["other.py"], "seq": 5},
+        {"ev": "add", "id": "C-03", "kind": "contract", "status": "열림", "files": [], "seq": 6},
+        {"ev": "set", "id": "C-03", "fields": {"files_add": ["other.py"]}, "seq": 7},
+    ]
+    (d / ".ledger" / "ledger.jsonl").write_text("".join(json.dumps(e, ensure_ascii=False) + "\n" for e in events),
+                                                encoding="utf-8")
+
+
+class CommitBinderTest(unittest.TestCase):
+    def project(self):
+        d = git_project()
+        with contextlib.redirect_stdout(io.StringIO()):
+            cli.install(d)
+        git(d, "add", ".gitignore", ".githooks", ".claude")
+        git(d, "commit", "-q", "-m", "install")
+        return d
+
+    def record(self, d, n, ok=True):
+        resp = {"tool_response": {"stdout": ""}} if ok else {"error": "Exit code 1\nboom"}
+        recorder.record("PostToolUse" if ok else "PostToolUseFailure",
+                        dict({"tool_name": "Bash", "tool_input": {"command": "cmd %d" % n}, "tool_use_id": "c%d" % n},
+                             **resp), d)
+
+    def committed(self, d, rev="HEAD"):
+        out = git(d, "show", "%s:%s" % (rev, commit.COMMITTED), check=False)
+        return [json.loads(x)["id"] for x in out.stdout.splitlines()] if out.returncode == 0 else None
+
+    def test_commit_carries_every_run_and_leaves_a_clean_tree(self):
+        d = self.project()
+        self.record(d, 1)
+        self.record(d, 2, ok=False)
+        (d / "a.py").write_text("x = 2\n", encoding="utf-8")
+        git(d, "commit", "-q", "-am", "edit")
+        self.assertEqual(self.committed(d), ["X-01", "X-02"])
+        self.assertEqual(git(d, "status", "--porcelain", "-uall").stdout.strip(), "")
+        self.record(d, 3)
+        self.assertEqual(git(d, "status", "--porcelain", "-uall").stdout.strip(), "", "runs.jsonl stays ignored")
+
+    def test_path_limited_commit_is_restaged(self):
+        d = self.project()
+        self.record(d, 1)
+        (d / "a.py").write_text("x = 2\n", encoding="utf-8")
+        git(d, "commit", "-q", "-m", "edit", "a.py")
+        self.assertEqual(self.committed(d), ["X-01"])
+        self.assertEqual(git(d, "status", "--porcelain", "-uall").stdout.strip(), "")
+
+    def test_no_verify_skips_the_run_file_and_trailer(self):
+        d = self.project()
+        ledger_fixture(d)
+        self.record(d, 1)
+        (d / "a.py").write_text("x = 2\n", encoding="utf-8")
+        git(d, "commit", "-q", "--no-verify", "-m", "edit", "a.py")
+        self.assertIsNone(self.committed(d))
+        self.assertIsNone(commit.read_trailer(git(d, "log", "-1", "--format=%B").stdout))
+
+    def test_trailer_names_the_entries_of_the_changed_files(self):
+        d = self.project()
+        ledger_fixture(d)
+        (d / "a.py").write_text("x = 2\n", encoding="utf-8")
+        git(d, "commit", "-q", "-m", "edit a", "a.py")
+        self.assertEqual(commit.read_trailer(git(d, "log", "-1", "--format=%B").stdout), ["C-01", "E-01"])
+        (d / "other.py").write_text("z = 1\n", encoding="utf-8")
+        git(d, "add", "other.py")
+        git(d, "commit", "-q", "-m", "add other")
+        self.assertEqual(commit.read_trailer(git(d, "log", "-1", "--format=%B").stdout), ["C-03", "E-02"])
+        (d / "free.py").write_text("w = 1\n", encoding="utf-8")
+        git(d, "add", "free.py")
+        git(d, "commit", "-q", "-m", "unrelated")
+        self.assertIsNone(commit.read_trailer(git(d, "log", "-1", "--format=%B").stdout))
+
+    def test_fresh_clone_without_config_commits_untouched(self):
+        d = self.project()
+        git(d, "config", "--unset", "tracemark.hook")
+        self.record(d, 1)
+        (d / "a.py").write_text("x = 2\n", encoding="utf-8")
+        r = git(d, "commit", "-q", "-am", "edit", check=False)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIsNone(self.committed(d))
+
+    def test_install_refuses_active_hooks_and_other_hooks_path(self):
+        d = git_project()
+        hook = d / ".git" / "hooks" / "pre-push"
+        hook.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+        self.assertIn("active hooks", commit.install_git_hooks(d, sys.executable, "x")[0])
+        hook.unlink()
+        git(d, "config", "core.hooksPath", "elsewhere")
+        self.assertIn("already elsewhere", commit.install_git_hooks(d, sys.executable, "x")[0])
+        self.assertFalse((d / ".githooks").exists())
+
+    def test_install_keeps_other_gitignore_lines(self):
+        d = git_project()
+        (d / ".gitignore").write_text("build/\n.tracemark/\n", encoding="utf-8")
+        with contextlib.redirect_stdout(io.StringIO()):
+            cli.install(d)
+            cli.install(d)
+        self.assertEqual((d / ".gitignore").read_text(encoding="utf-8").splitlines(),
+                         ["build/", ".tracemark/*", "!.tracemark/committed/"])
 
 
 if __name__ == "__main__":

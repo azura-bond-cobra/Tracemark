@@ -1,6 +1,6 @@
 # Run record 형식
 
-`<프로젝트>/.tracemark/runs.jsonl`의 한 줄이 셸 호출 하나다. Run Recorder(`tracemark/recorder.py`)만 덧붙인다. 폴더 `.tracemark/`는 git 밖에 둔다(README 참고).
+`<프로젝트>/.tracemark/runs.jsonl`의 한 줄이 셸 호출 하나다. Run Recorder(`tracemark/recorder.py`)만 덧붙인다. 이 파일은 git 밖에 둔다. 커밋할 때 Commit Binder가 그때까지의 기록 전부를 같은 형식으로 `.tracemark/committed/runs.jsonl`에 옮겨 그 커밋에 넣는다(id 순, `docs/milestone2.md` 1절).
 
 | 칸 | 값 |
 | --- | --- |

@@ -221,3 +221,64 @@ def blob_hashes(root, changed):
                 else:
                     failed.append(p)
     return result, failed
+
+
+def ledger_entries(root):
+    """{id: entry} folded from <project>/.ledger/ledger.jsonl the way the ledger's server folds it (add, set with
+    links_add, files_add and fields_set, note), read-only and without the server. Unreadable lines are skipped."""
+    path = root / ".ledger" / "ledger.jsonl"
+    entries = {}
+    if not path.exists():
+        return entries
+    for line in path.read_bytes().split(b"\n"):
+        line = line.decode("utf-8", "replace").strip()
+        if not line:
+            continue
+        try:
+            item = json.loads(line)
+        except ValueError:
+            continue
+        for ev in (item if isinstance(item, list) else [item]):
+            if not isinstance(ev, dict) or "id" not in ev:
+                continue
+            t, eid = ev.get("ev"), ev["id"]
+            if t == "add":
+                e = {k: v for k, v in ev.items() if k not in ("ev", "time")}
+                e.setdefault("links", [])
+                e.setdefault("files", [])
+                e.setdefault("fields", {})
+                e["notes"] = []
+                entries[eid] = e
+                continue
+            e = entries.get(eid)
+            if e is None:
+                continue
+            if t == "set":
+                for k, v in (ev.get("fields") or {}).items():
+                    if k in ("links_add", "files_add"):
+                        key = k[:-4]
+                        e[key] = e[key] + [x for x in v if x not in e[key]]
+                    elif k == "fields_set":
+                        e["fields"] = dict(e.get("fields") or {}, **v)
+                    else:
+                        e[k] = v
+                e["seq"] = ev.get("seq", e.get("seq"))
+            elif t == "note":
+                e["notes"].append({"via": ev.get("via"), "text": ev.get("text", "")})
+    return entries
+
+
+def closed_statuses(root):
+    """{kind: set of closed statuses} from the project's ledger config (config.json, else config.default.json)."""
+    for name in ("config.json", "config.default.json"):
+        try:
+            cfg = json.loads((root / ".ledger" / name).read_text(encoding="utf-8"))
+            return {k["key"]: set(k.get("closed") or []) for k in cfg.get("kinds", []) if "key" in k}
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+    return {"contract": {"완료", "중단"}, "decision": {"바뀜"}, "work": {"끝"}}
+
+
+def id_key(eid):
+    m = re.match(r"([A-Z]+)-(\d+)$", str(eid))
+    return (m.group(1), int(m.group(2))) if m else (str(eid), 0)

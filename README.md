@@ -2,14 +2,15 @@
 
 Tracemark는 10주차 강의의 simple ledger에 붙는 확장이다. 코딩 에이전트(Claude Code)가 Ledger에 남기는 Evidence 항목을 실제로 실행된 셸 명령의 기록에 묶는다. simple ledger의 서버는 Evidence의 "검사한 것"을 에이전트가 쓴 글로만 받아서, 그 검사가 실제로 실행됐는지와 통과했는지는 보지 않는다. Tracemark는 그 빈칸을 채운다.
 
-## 하는 일 (첫 마일스톤 범위)
+## 하는 일
 
 | 구성요소 | 붙는 자리 | 하는 일 |
 | --- | --- | --- |
 | Run Recorder | Claude Code의 PostToolUse, PostToolUseFailure Hook (matcher `Bash\|PowerShell`) | 셸 호출마다 명령(비밀 가림), 종료 상태, 출력 해시, HEAD, 그 시점에 HEAD와 다른 파일의 git blob 해시(지워진 파일은 null)를 `.tracemark/runs.jsonl`에 덧붙이고, 실행 ID(X-01 …)를 `additionalContext`로 에이전트에게 알린다. 형식은 `docs/run_record.md` |
 | Evidence Binder | UserPromptSubmit Hook | 다음 프롬프트 때 Ledger의 새 Evidence를 `runs.jsonl`과 대조한다. 인용한 실행 ID가 없으면 "Unbacked", 실패한 실행을 통과로 인용하면 "불일치" note를 Ledger의 adapter 쓰기 길로 남기고 에이전트에게 알린다 |
+| Commit Binder | git의 pre-commit, commit-msg, post-commit Hook (`core.hooksPath`가 가리키는 `.githooks/`) | 커밋할 때 그때까지의 실행 기록 전부를 `.tracemark/committed/runs.jsonl`로 커밋에 함께 넣고, 커밋이 바꾼 파일이 속한 Ledger 항목을 `Ledger-Refs: C-01, E-03` trailer로 붙인다. 항목은 파일마다 그 파일을 `files`에 둔 가장 새 Evidence, 그 Evidence가 `links`로 받치는 열린 Contract, 그 파일을 `files`에 둔 열린 Contract다. Ledger 서버 없이 `.ledger/ledger.jsonl`을 읽고, 커밋을 막지 않는다 |
 
-simple ledger의 코드, `config.json`의 kinds, 원장 형식은 바꾸지 않는다. Tracemark의 기록은 새 파일 `runs.jsonl`과 adapter 길의 `note`로만 들어간다. Stale 전파, 커밋 trailer, CI 검사는 다음 마일스톤이다(`docs/plan.md`).
+simple ledger의 코드, `config.json`의 kinds, 원장 형식은 바꾸지 않는다. Tracemark의 기록은 새 파일 `runs.jsonl`, adapter 길의 `note`, 커밋의 trailer로만 들어간다. Stale 전파와 CI 검사(`tracemark verify`)는 다음 단계다(`docs/plan.md`, `docs/milestone2.md`).
 
 ## 붙이기
 
@@ -19,7 +20,13 @@ simple ledger의 코드, `config.json`의 kinds, 원장 형식은 바꾸지 않�
 python -m tracemark install <프로젝트>
 ```
 
-`<프로젝트>/.claude/settings.json`에 Hook 셋을 더하고(이 명령을 돌린 Python으로 Hook을 부름) `.gitignore`에 `.tracemark/`를 더한다. simple ledger의 Stop Hook은 git이 무시하지 않는 파일의 변화를 보고 기록을 되묻기 때문에, `runs.jsonl`은 git 밖에 둔다. Ledger의 Hook은 그대로 둔다. Claude Code를 그 폴더에서 다시 띄우면 된다.
+이 명령이 하는 일:
+
+- `<프로젝트>/.claude/settings.json`에 Claude Code Hook 셋을 더한다. Hook은 이 명령을 돌린 Python으로 불린다. Ledger의 Hook은 그대로 둔다.
+- `.gitignore`에 `.tracemark/*`와 `!.tracemark/committed/`를 더한다. simple ledger의 Stop Hook은 git이 무시하지 않는 파일의 변화를 보고 기록을 되묻는다. 그래서 셸 명령마다 바뀌는 `runs.jsonl`은 git 밖에 두고, 커밋 때만 바뀌는 `committed/runs.jsonl`만 git에 넣는다. 커밋은 HEAD를 바꿔 어차피 Stop Hook의 비교값을 바꾸므로 되묻기가 늘지 않는다(`docs/milestone2.md`).
+- Commit Binder의 git Hook 셋을 `.githooks/`에 쓰고 `core.hooksPath`를 그리로 돌린다. Hook 파일에는 이 PC의 경로가 들어가지 않는다. Python과 Hook 스크립트의 경로는 이 clone의 git 설정(`tracemark.python`, `tracemark.hook`)에만 남는다. 프로젝트가 git 저장소의 맨 위가 아니거나, `core.hooksPath`가 이미 다른 곳을 가리키거나, `.git/hooks`에 쓰고 있는 Hook이 있으면 git Hook은 설치하지 않고 까닭을 출력한다.
+
+프로젝트를 새로 clone했으면 이 명령을 다시 돌린다. 그 전에는 git Hook이 아무것도 하지 않는다. 그다음 Claude Code를 그 폴더에서 다시 띄우면 된다.
 
 에이전트는 셸 명령을 실행할 때마다 도구 결과 옆에서 `[Tracemark] 이 실행을 X-03로 기록함 (exit 0, 통과 ...)`을 받고, Evidence의 "검사한 것"에 `X-03 통과`처럼 인용한다.
 
@@ -32,6 +39,7 @@ python -m tracemark check-ledger <프로젝트> --zip vendor/simple_ledger.zip [
                                                           Ledger 코드가 원본과 같은지, Tracemark 사건이 adapter 길로 들어왔는지
 python replay/replay.py                                   Evidence 제출 25건 재생 (마일스톤 기준 2~4)
 python scenario/run_sessions.py                           3-tank를 Claude Code 세션 넷으로 만드는 시나리오 (기준 1, 4)
+python scenario/stop_probe.py [--out F]                  Commit Binder가 Ledger Stop Hook의 비교값을 새로 바꾸지 않는지
 python -m unittest discover tests                         단위 시험
 ```
 
@@ -39,11 +47,12 @@ python -m unittest discover tests                         단위 시험
 
 | 경로 | 내용 |
 | --- | --- |
-| `tracemark/` | `recorder.py`(Run Recorder), `binder.py`(Evidence Binder), `hook.py`(Hook 진입점), `cli.py`(명령), `common.py`(경로, 잠금, 비밀 가림, git) |
+| `tracemark/` | `recorder.py`(Run Recorder), `binder.py`(Evidence Binder), `commit.py`(Commit Binder), `hook.py`(Claude Code Hook 진입점), `githook.py`(git Hook 진입점), `cli.py`(명령), `common.py`(경로, 잠금, 비밀 가림, git, 원장 읽기) |
 | `replay/` | Evidence 제출 25건 재생 |
 | `scenario/` | 3-tank 시연 세션 |
 | `tests/` | 단위 시험 |
 | `evidence/m1/` | 첫 마일스톤 점검의 출력 |
+| `evidence/m2/` | 두 번째 마일스톤 점검의 출력 |
 | `docs/` | 계획, 마일스톤 기준과 결과 |
 | `vendor/simple_ledger.zip` | 10주차 강의 첨부 원본 (SHA-256 `c26e1d3f209c7391ed758146f2c5e4ae09605f7b3c044bae90a0328c80ee0638`) |
 | `work/` | 재생이 만드는 프로젝트와 Inspection용 worktree (git 제외). 시연 프로젝트는 이 저장소의 CLAUDE.md가 닿지 않도록 시스템 임시 폴더에 만든다 |
@@ -54,5 +63,6 @@ python -m unittest discover tests                         단위 시험
 - 시험 자체의 질(아무것도 확인하지 않는 시험)은 보지 않는다.
 - 대조는 다음 프롬프트 때 한다. 세션의 마지막 답에 남긴 Evidence는 다음 세션의 첫 프롬프트 때 대조된다.
 - Tracemark의 note는 simple ledger의 adapter 길로 들어가서 원장에는 `author: "agent"`로 남는다(그 commit 사건만 `author: "adapter"`). 라운드의 "Agent가 남긴 사건"과 뷰어에 에이전트의 note처럼 섞이고, 글머리 `[Tracemark]`와 `via: "tracemark"`로만 구별된다.
-- `runs.jsonl`은 아직 git 밖에 있다. 커밋과 함께 남기는 일은 4주 차의 Commit Binder에서 한다.
+- `git commit --no-verify`, merge와 rebase가 만드는 커밋은 Commit Binder를 거치지 않아 실행 기록과 trailer가 빠진다.
+- trailer의 Evidence는 커밋할 때 원장에 있던 것이다. 에이전트는 보통 커밋한 뒤 답 끝에 Evidence를 남기므로, trailer는 그 커밋이 건드린 파일을 앞서 받친 Evidence를 가리킨다.
 - 낡은 잠금을 치울 때 두 대기자가 겹치면 둘 다 들어갈 수 있다(Inspection 2회차 지적 19). 30초 넘게 잠금을 쥔 Hook이 있을 때만 생긴다.

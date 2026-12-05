@@ -1,6 +1,7 @@
 """Tracemark commands.
 
-python -m tracemark install <project>            add the Tracemark hooks to <project>/.claude/settings.json
+python -m tracemark install <project>            add the Tracemark hooks to <project>/.claude/settings.json and
+                                                 the Commit Binder's git hooks to <project>/.githooks
 python -m tracemark runs <project>               list runs.jsonl
 python -m tracemark audit-runs <project> [--transcript F ...] [--expect-transcripts N] [--json OUT]
         milestone check 1: every Bash/PowerShell tool_use in the Claude Code transcripts of <project>
@@ -23,9 +24,10 @@ import sys
 import zipfile
 from pathlib import Path
 
-from . import common
+from . import commit, common
 
 HOOK = (Path(__file__).resolve().parent / "hook.py").as_posix()
+GITHOOK = (Path(__file__).resolve().parent / "githook.py").as_posix()
 PYTHON = Path(sys.executable).as_posix()
 OURS = "tracemark/hook.py"
 
@@ -47,13 +49,18 @@ def install(project):
     tmp = settings.with_suffix(".tmp")
     tmp.write_text(json.dumps(cfg, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     tmp.replace(settings)
-    # The whole folder stays out of git: the ledger's Stop hook fingerprints every file git does not ignore,
-    # so a tracked runs.jsonl would make every round with a shell call look like an unrecorded file change.
+    # The run log stays out of git: the ledger's Stop hook fingerprints every file git does not ignore, so a
+    # tracked runs.jsonl would make every round with a shell call look like an unrecorded file change. Only
+    # committed/ is tracked; the Commit Binder rewrites it at commit time, when HEAD changes anyway.
     gi = project / ".gitignore"
     lines = gi.read_text(encoding="utf-8").splitlines() if gi.exists() else []
-    if ".tracemark/" not in lines:
-        gi.write_text("\n".join([x for x in lines if x != ".tracemark/state/"] + [".tracemark/"]) + "\n", encoding="utf-8")
+    keep = [x for x in lines if x not in (".tracemark/", ".tracemark/state/", ".tracemark/*", "!.tracemark/committed/")]
+    want = keep + [".tracemark/*", "!.tracemark/committed/"]
+    if want != lines:
+        gi.write_text("\n".join(want) + "\n", encoding="utf-8")
     print("installed Tracemark hooks in %s" % settings)
+    for line in commit.install_git_hooks(project, PYTHON, GITHOOK):
+        print(line)
 
 
 def transcript_dir(project):
