@@ -93,13 +93,15 @@ class Lock:
             pass
 
 
-def read_runs(root, path=None):
-    """(records, number of lines that could not be read) of runs.jsonl, or of another run file."""
-    p = path or runs_path(root)
+def read_runs(root, path=None, text=None):
+    """(records, number of lines that could not be read) of runs.jsonl, of another run file, or of `text`."""
     out, bad = [], 0
-    if not p.exists():
-        return out, bad
-    for line in p.read_text(encoding="utf-8").splitlines():
+    if text is None:
+        p = path or runs_path(root)
+        if not p.exists():
+            return out, bad
+        text = p.read_text(encoding="utf-8")
+    for line in text.splitlines():
         line = line.strip()
         if not line:
             continue
@@ -237,14 +239,17 @@ def blob_hashes(root, changed):
     return result, failed
 
 
-def ledger_entries(root):
-    """{id: entry} folded from <project>/.ledger/ledger.jsonl the way the ledger's server folds it (add, set with
-    links_add, files_add and fields_set, note), read-only and without the server. Unreadable lines are skipped."""
+def ledger_entries(root, data=None):
+    """{id: entry} folded from <project>/.ledger/ledger.jsonl (or from `data`, the bytes of such a file) the way the
+    ledger's server folds it (add, set with links_add, files_add and fields_set, note), read-only and without the
+    server. Unreadable lines are skipped."""
     path = root / ".ledger" / "ledger.jsonl"
     entries = {}
-    if not path.exists():
-        return entries
-    for line in path.read_bytes().split(b"\n"):
+    if data is None:
+        if not path.exists():
+            return entries
+        data = path.read_bytes()
+    for line in data.split(b"\n"):
         line = line.decode("utf-8", "replace").strip()
         if not line:
             continue

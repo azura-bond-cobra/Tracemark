@@ -13,7 +13,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
 
-from tracemark import binder, cli, commit, common, recorder, stale  # noqa: E402
+from tracemark import binder, cli, commit, common, recorder, stale, verify  # noqa: E402
 
 
 def git_project():
@@ -271,7 +271,9 @@ class CommitBinderTest(unittest.TestCase):
         (d / "free.py").write_text("w = 1\n", encoding="utf-8")
         git(d, "add", "free.py")
         git(d, "commit", "-q", "-m", "unrelated")
-        self.assertIsNone(commit.read_trailer(git(d, "log", "-1", "--format=%B").stdout))
+        msg = git(d, "log", "-1", "--format=%B").stdout
+        self.assertIn("Ledger-Refs: none", msg)
+        self.assertEqual(commit.read_trailer(msg), [])
 
     def test_fresh_clone_without_config_commits_untouched(self):
         d = self.project()
@@ -497,6 +499,116 @@ class StaleTest(unittest.TestCase):
         self.assertIn("a.py 바뀜, test_a.py 바뀜", stale_notes()[-1][1])
         st = json.loads((d / ".tracemark" / "state" / "checked.json").read_text(encoding="utf-8"))
         self.assertEqual(sorted(st["stale"]), ["C-01", "E-01"])
+
+
+class VerifyTest(unittest.TestCase):
+    run_cmd = StaleTest.run_cmd
+    ledger = StaleTest.ledger
+
+    def project(self):
+        d = StaleTest.project(self)
+        with contextlib.redirect_stdout(io.StringIO()):
+            cli.install(d)
+        git(d, "add", "-A")
+        git(d, "commit", "-q", "-m", "install")
+        return d
+
+    def verify(self, d, **kw):
+        return verify.verify(d, **kw)
+
+    def backed_edit(self):
+        """a.py edited, the test run, E-01 recorded and committed together with the code."""
+        d = self.project()
+        (d / "a.py").write_text("x = 2\n", encoding="utf-8")
+        rid = self.run_cmd(d)
+        self.ledger(d, ("E-01", "%s 통과" % rid, ["a.py"], ["C-01"]))
+        git(d, "add", "-A")
+        git(d, "commit", "-q", "-m", "edit")
+        return d, rid
+
+    def test_a_backed_change_passes(self):
+        d, _ = self.backed_edit()
+        res = self.verify(d)
+        self.assertTrue(res["pass"], verify.report(res))
+        self.assertEqual(res["files"]["a.py"]["backed_by"], ["E-01"])
+        self.assertEqual(res["commits"], 2, "from the install commit on")
+        self.assertIn(".gitignore", res["skipped_files"])
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(cli.main(["verify", str(d)]), 0)
+
+    def test_an_edit_after_the_evidence_fails_until_new_evidence(self):
+        d, r1 = self.backed_edit()
+        (d / "a.py").write_text("x = 3\n", encoding="utf-8")
+        git(d, "commit", "-q", "-am", "edit again")
+        res = self.verify(d)
+        self.assertFalse(res["pass"])
+        self.assertEqual(res["unbacked_files"], ["a.py"])
+        self.assertIn("E-01 Stale (a.py 바뀜)", res["files"]["a.py"]["problems"])
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(cli.main(["verify", str(d)]), 1)
+        r2 = self.run_cmd(d)
+        self.ledger(d, ("E-01", "%s 통과" % r1, ["a.py"], ["C-01"]), ("E-02", "%s 통과" % r2, ["a.py"], ["C-01"]))
+        self.assertFalse(self.verify(d)["pass"], "Evidence only in the work tree does not count")
+        git(d, "add", "-A")
+        git(d, "commit", "-q", "-m", "record E-02")
+        res = self.verify(d)
+        self.assertTrue(res["pass"], verify.report(res))
+        self.assertEqual(res["files"]["a.py"]["backed_by"], ["E-02"])
+
+    def test_unbacked_mismatched_and_missing_evidence_fail(self):
+        d = self.project()
+        (d / "a.py").write_text("x = 2\n", encoding="utf-8")
+        (d / "b.py").write_text("y = 2\n", encoding="utf-8")
+        (d / "c.py").write_text("z = 2\n", encoding="utf-8")
+        fail = self.run_cmd(d, ok=False)
+        self.ledger(d, ("E-01", "시험 통과", ["a.py"], []), ("E-02", "%s 통과" % fail, ["b.py"], []))
+        git(d, "add", "-A")
+        git(d, "commit", "-q", "-m", "three files")
+        res = self.verify(d)
+        self.assertEqual(res["unbacked_files"], ["a.py", "b.py", "c.py"])
+        self.assertIn("E-01 판정 불가 (인용한 실행 기록 없음)", res["files"]["a.py"]["problems"])
+        self.assertIn("불일치", res["files"]["b.py"]["problems"][0])
+        self.assertEqual(res["files"]["c.py"]["problems"], ["이 파일을 files에 둔 Evidence 없음"])
+
+    def test_a_commit_without_the_binder_fails(self):
+        d, _ = self.backed_edit()
+        (d / "README.md").write_text("doc\n", encoding="utf-8")
+        git(d, "add", "README.md")
+        git(d, "commit", "-q", "--no-verify", "-m", "doc")
+        res = self.verify(d)
+        self.assertEqual([c["subject"] for c in res["missing_trailer"]], ["doc"])
+        self.assertEqual(res["unbacked_files"], [], "README.md is skipped")
+        self.assertFalse(res["pass"])
+
+    def test_reads_the_commit_not_the_work_tree(self):
+        d, _ = self.backed_edit()
+        (d / "a.py").write_text("x = 99\n", encoding="utf-8")
+        (d / ".ledger" / "ledger.jsonl").write_text("", encoding="utf-8")
+        self.assertTrue(self.verify(d)["pass"])
+
+    def test_only_and_skip_narrow_the_files(self):
+        d, _ = self.backed_edit()
+        (d / "data.csv").write_text("1\n", encoding="utf-8")
+        git(d, "add", "data.csv")
+        git(d, "commit", "-q", "-m", "data")
+        self.assertEqual(self.verify(d)["unbacked_files"], ["data.csv"])
+        self.assertTrue(self.verify(d, only=["*.py"])["pass"])
+        self.assertTrue(self.verify(d, skip=["*.csv"])["pass"])
+
+    def test_a_fresh_clone_gives_the_same_answer(self):
+        d, _ = self.backed_edit()
+        (d / "a.py").write_text("x = 3\n", encoding="utf-8")
+        git(d, "commit", "-q", "-am", "edit again")
+        clone = Path(tempfile.mkdtemp(prefix="tm-clone-")) / "c"
+        git(d, "clone", "-q", str(d), str(clone))
+        here, there = self.verify(d), self.verify(clone)
+        self.assertEqual({k: v for k, v in there.items()}, here)
+
+    def test_no_install_commit_needs_a_base(self):
+        d = StaleTest.project(self)
+        with self.assertRaises(verify.VerifyError):
+            self.verify(d)
+        self.assertEqual(self.verify(d, base="HEAD~1")["commits"], 1)
 
 
 if __name__ == "__main__":

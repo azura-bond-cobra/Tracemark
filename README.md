@@ -9,9 +9,10 @@ Tracemark는 10주차 강의의 simple ledger에 붙는 확장이다. 코딩 에
 | Run Recorder | Claude Code의 PostToolUse, PostToolUseFailure Hook (matcher `Bash\|PowerShell`) | 셸 호출마다 명령(비밀 가림), 종료 상태, 출력 해시, HEAD, 그 시점에 HEAD와 다른 파일의 git blob 해시(지워진 파일은 null)를 `.tracemark/runs.jsonl`에 덧붙이고, 실행 ID(X-01 …)를 `additionalContext`로 에이전트에게 알린다. 형식은 `docs/run_record.md` |
 | Evidence Binder | UserPromptSubmit Hook | 다음 프롬프트 때 Ledger의 새 Evidence를 `runs.jsonl`과 대조한다. 인용한 실행 ID가 없으면 "Unbacked", 실패한 실행을 통과로 인용하면 "불일치" note를 Ledger의 adapter 쓰기 길로 남기고 에이전트에게 알린다 |
 | Stale Propagator | Claude Code의 SessionStart Hook, Evidence Binder와 같은 UserPromptSubmit Hook | Evidence가 기댄 파일(`files`와 기준 실행이 부른 시험 파일)의 내용이 인용한 실행 때와 지금 다르면 그 Evidence를 Stale로, `links`로 이어진 Contract를 "Evidence 다시 필요"로 판정한다. 커밋이 아니라 내용 해시로 판정하므로 시험한 뒤 커밋해도 Stale이 되지 않는다. 세션 안내에 목록을 넣고, 새로 생긴 Stale은 adapter 길의 note로 한 번 남긴다 |
-| Commit Binder | git의 pre-commit, commit-msg, post-commit Hook (`core.hooksPath`가 가리키는 `.githooks/`) | 커밋할 때 그때까지의 실행 기록 전부를 `.tracemark/committed/runs.jsonl`로 커밋에 함께 넣고, 커밋이 바꾼 파일이 속한 Ledger 항목을 `Ledger-Refs: C-01, E-03` trailer로 붙인다. 항목은 파일마다 그 파일을 `files`에 둔 가장 새 Evidence, 그 Evidence가 `links`로 받치는 열린 Contract, 그 파일을 `files`에 둔 열린 Contract다. Ledger 서버 없이 `.ledger/ledger.jsonl`을 읽고, 커밋을 막지 않는다 |
+| Commit Binder | git의 pre-commit, commit-msg, post-commit Hook (`core.hooksPath`가 가리키는 `.githooks/`) | 커밋할 때 그때까지의 실행 기록 전부를 `.tracemark/committed/runs.jsonl`로 커밋에 함께 넣고, 커밋이 바꾼 파일이 속한 Ledger 항목을 `Ledger-Refs: C-01, E-03` trailer로 붙인다. 항목은 파일마다 그 파일을 `files`에 둔 가장 새 Evidence, 그 Evidence가 `links`로 받치는 열린 Contract, 그 파일을 `files`에 둔 열린 Contract다. 어느 항목에도 속하지 않는 커밋에는 `Ledger-Refs: none`을 붙인다. Ledger 서버 없이 `.ledger/ledger.jsonl`을 읽고, 커밋을 막지 않는다 |
+| `tracemark verify` | 명령, CI의 한 단계 | 한 커밋의 원장, 커밋된 실행 기록, 파일 내용만 읽고 두 가지를 본다: 범위의 모든 커밋에 trailer가 있는가, 범위가 바꾼 파일마다 fresh이고 인용이 맞고 통과한 실행에 기댄 Evidence가 있는가. 아니면 종료 코드 1로 실패한다. Tracemark에서 무엇을 막는 곳은 이것 하나다 |
 
-simple ledger의 코드, `config.json`의 kinds, 원장 형식은 바꾸지 않는다. Tracemark의 기록은 새 파일 `runs.jsonl`, adapter 길의 `note`, 커밋의 trailer로만 들어간다. CI 검사(`tracemark verify`)는 다음 단계다(`docs/plan.md`, `docs/milestone2.md`).
+simple ledger의 코드, `config.json`의 kinds, 원장 형식은 바꾸지 않는다. Tracemark의 기록은 새 파일 `runs.jsonl`, adapter 길의 `note`, 커밋의 trailer로만 들어간다. GitHub Actions에서 verify를 돌리는 CI 단계는 다음 단계다(`docs/plan.md`, `docs/milestone2.md`).
 
 ## 붙이기
 
@@ -36,11 +37,14 @@ python -m tracemark install <프로젝트>
 ```
 python -m tracemark runs <프로젝트>                       실행 기록 목록
 python -m tracemark stale <프로젝트> [--json OUT]          Evidence와 Contract마다 Stale 판정
+python -m tracemark verify <프로젝트> [--rev R] [--base B] [--only GLOB] [--skip GLOB] [--json OUT]
+                                                          커밋 범위의 trailer와 바뀐 파일의 Evidence 검사 (실패면 종료 코드 1)
 python -m tracemark audit-runs <프로젝트> [--json OUT]     대화 기록의 셸 호출과 runs.jsonl 대조 (누락, 상태 불일치)
 python -m tracemark check-ledger <프로젝트> --zip vendor/simple_ledger.zip [--json OUT]
                                                           Ledger 코드가 원본과 같은지, Tracemark 사건이 adapter 길로 들어왔는지
 python replay/replay.py [--out D]                         Evidence 제출 25건 재생 (마일스톤 기준 2~4, 기본 출력은 evidence/m1/replay)
 python replay/stale_replay.py [--out D]                   Stale 전파 재생 (실제 Ledger 서버, 기본 출력은 evidence/m2/stale_replay)
+python replay/verify_replay.py [--out D]                  verify 실패와 통과 재생 (실제 Ledger 서버, 기본 출력은 evidence/m2/verify_replay)
 python scenario/run_sessions.py                           3-tank를 Claude Code 세션 넷으로 만드는 시나리오 (기준 1, 4)
 python scenario/stop_probe.py [--out F]                  Commit Binder가 Ledger Stop Hook의 비교값을 새로 바꾸지 않는지
 python -m unittest discover tests                         단위 시험
@@ -50,8 +54,8 @@ python -m unittest discover tests                         단위 시험
 
 | 경로 | 내용 |
 | --- | --- |
-| `tracemark/` | `recorder.py`(Run Recorder), `binder.py`(Evidence Binder), `stale.py`(Stale Propagator), `commit.py`(Commit Binder), `hook.py`(Claude Code Hook 진입점), `githook.py`(git Hook 진입점), `cli.py`(명령), `common.py`(경로, 잠금, 비밀 가림, git, 원장 읽기) |
-| `replay/` | Evidence 제출 25건 재생, Stale 전파 재생 |
+| `tracemark/` | `recorder.py`(Run Recorder), `binder.py`(Evidence Binder), `stale.py`(Stale Propagator), `commit.py`(Commit Binder), `verify.py`(`tracemark verify`), `hook.py`(Claude Code Hook 진입점), `githook.py`(git Hook 진입점), `cli.py`(명령), `common.py`(경로, 잠금, 비밀 가림, git, 원장 읽기) |
+| `replay/` | Evidence 제출 25건 재생, Stale 전파 재생, verify 재생 |
 | `scenario/` | 3-tank 시연 세션 |
 | `tests/` | 단위 시험 |
 | `evidence/m1/` | 첫 마일스톤 점검의 출력 |
@@ -67,6 +71,7 @@ python -m unittest discover tests                         단위 시험
 - Stale은 Evidence가 적은 파일과 명령이 부른 시험 파일만 본다. 그 파일이 부르는 다른 파일(간접 의존)이 바뀐 것은 잡지 못한다. Decision으로는 퍼뜨리지 않는다.
 - 대조는 다음 프롬프트 때 한다. 세션의 마지막 답에 남긴 Evidence는 다음 세션의 첫 프롬프트 때 대조된다.
 - Tracemark의 note는 simple ledger의 adapter 길로 들어가서 원장에는 `author: "agent"`로 남는다(그 commit 사건만 `author: "adapter"`). 라운드의 "Agent가 남긴 사건"과 뷰어에 에이전트의 note처럼 섞이고, 글머리 `[Tracemark]`와 `via: "tracemark"`로만 구별된다.
-- `git commit --no-verify`, merge와 rebase가 만드는 커밋은 Commit Binder를 거치지 않아 실행 기록과 trailer가 빠진다.
+- `git commit --no-verify`로 만든 커밋은 Commit Binder를 거치지 않아 실행 기록과 trailer가 빠진다. `tracemark verify`가 그 커밋을 실패로 보고한다. merge 커밋은 verify가 보지 않는다.
+- verify는 커밋된 원장만 읽는다. 커밋한 뒤 남긴 Evidence는 원장을 다시 커밋해야 verify에 보인다.
 - trailer의 Evidence는 커밋할 때 원장에 있던 것이다. 에이전트는 보통 커밋한 뒤 답 끝에 Evidence를 남기므로, trailer는 그 커밋이 건드린 파일을 앞서 받친 Evidence를 가리킨다.
 - 낡은 잠금을 치울 때 두 대기자가 겹치면 둘 다 들어갈 수 있다(Inspection 2회차 지적 19). 30초 넘게 잠금을 쥔 Hook이 있을 때만 생긴다.

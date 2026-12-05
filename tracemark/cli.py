@@ -4,6 +4,9 @@ python -m tracemark install <project>            add the Tracemark hooks to <pro
                                                  the Commit Binder's git hooks to <project>/.githooks
 python -m tracemark runs <project>               list runs.jsonl
 python -m tracemark stale <project> [--json OUT] the Stale Propagator's judgement of every Evidence and Contract
+python -m tracemark verify <project> [--rev R] [--base B] [--only GLOB] [--skip GLOB] [--json OUT]
+        the CI check (verify.py): every commit in the range carries a Ledger-Refs trailer, and every file it
+        changed has a fresh, backed, passing Evidence, read from commit R only; exit 1 when either fails
 python -m tracemark audit-runs <project> [--transcript F ...] [--expect-transcripts N] [--json OUT]
         milestone check 1: every Bash/PowerShell tool_use in the Claude Code transcripts of <project>
         (calls rejected or interrupted before they ran are left out) has a run record with the same
@@ -26,7 +29,7 @@ import sys
 import zipfile
 from pathlib import Path
 
-from . import commit, common, stale
+from . import commit, common, stale, verify
 
 HOOK = (Path(__file__).resolve().parent / "hook.py").as_posix()
 GITHOOK = (Path(__file__).resolve().parent / "githook.py").as_posix()
@@ -225,7 +228,8 @@ def check_ledger(project, zip_path):
 
 
 def main(argv=None):
-    sys.stdout.reconfigure(encoding="utf-8")
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser(prog="tracemark")
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("install")
@@ -234,6 +238,13 @@ def main(argv=None):
     p.add_argument("project")
     p = sub.add_parser("stale")
     p.add_argument("project")
+    p.add_argument("--json")
+    p = sub.add_parser("verify")
+    p.add_argument("project")
+    p.add_argument("--rev", default="HEAD")
+    p.add_argument("--base")
+    p.add_argument("--only", action="append")
+    p.add_argument("--skip", action="append")
     p.add_argument("--json")
     p = sub.add_parser("audit-runs")
     p.add_argument("project")
@@ -267,6 +278,16 @@ def main(argv=None):
             need = "; ".join("%s의 %s" % (n["evidence"], ", ".join(n["paths"])) for n in c["needs"])
             print("%s %-7s %s %s" % (k, "stale" if c["needs"] else "ok", c["status"] or "-", need))
         return 0
+    if a.cmd == "verify":
+        try:
+            res = verify.verify(Path(a.project).resolve(), a.rev, a.base, a.only, a.skip)
+        except verify.VerifyError as err:
+            print("tracemark verify: %s" % err)
+            return 2
+        if a.json:
+            verify.write_json(res, a.json)
+        print(verify.report(res))
+        return 0 if res["pass"] else 1
     if a.cmd == "audit-runs":
         res = audit_runs(a.project, a.transcript, a.expect_transcripts)
     else:

@@ -79,7 +79,35 @@ Decision으로의 전파는 하지 않는다(계획의 줄이는 순서 1). Stal
 | simple ledger가 붙은 실제 프로젝트 | `replay/stale_replay.py`: 실제 서버, `tracemark install`, 실제로 돌린 시험. 고치고 시험하고 커밋한 뒤 fresh, 시험 없이 다시 고치면 E-01 Stale과 C-01 "Evidence 다시 필요" note 한 번씩, 새 시험을 인용한 E-02 뒤 C-01 풀림, 기준 4 통과 | 통과, `evidence/m2/stale_replay/` |
 | 첫 마일스톤의 재생 기준 2~4 (기준 4에 "Stale note가 붙은 항목이 Binder가 남긴 것과 같음"을 더함) | `replay/replay.py --out evidence/m2/replay` | 통과, `evidence/m2/replay/` |
 
-## 4. 남은 것
+## 4. tracemark verify
 
-- `tracemark verify`: 바뀐 파일마다 Stale이 아닌 통과 Evidence가 있는지, trailer 없는 커밋이 있는지 `committed/runs.jsonl`과 `ledger.jsonl`로 본다.
-- CI 한 단계(읽기 전용).
+`tracemark/verify.py`, `python -m tracemark verify <프로젝트>`. 계획에서 무엇을 막는 유일한 곳이다. Ledger에 쓰지 않고, 결과는 종료 코드(통과 0, 실패 1, 범위를 정하지 못함 2)와 `--json` 파일로 남긴다.
+
+| 정한 것 | 내용 |
+| --- | --- |
+| 읽는 것 | 한 커밋(기본 HEAD)의 `.ledger/ledger.jsonl`, `.tracemark/committed/runs.jsonl`, 파일 내용. 작업 트리와 Ledger 서버는 읽지 않는다. 그래서 로컬 실행과 새 clone(CI)의 답이 같다 |
+| 범위 | `<base>..<rev>`의 merge가 아닌 커밋. `--base`가 없으면 Commit Binder의 Hook(`.githooks/commit-msg`)을 처음 넣은 커밋부터 |
+| 검사 1: trailer | 범위의 모든 커밋에 `Ledger-Refs` trailer가 있다. Commit Binder는 이제 어느 항목에도 속하지 않는 커밋에도 `Ledger-Refs: none`을 붙이므로, trailer가 없으면 Commit Binder를 거치지 않은 커밋이다(`--no-verify`, install 전 clone) |
+| 검사 2: Evidence | 범위가 더하거나 고친 파일 가운데 `<rev>`에 남은 것마다, 그 파일을 근거로 둔 Evidence 가운데 `<rev>`의 내용에 대해 fresh이고, 인용이 Evidence Binder의 대조(`binder.judge`)를 통과하고, 기준 실행이 통과인 것이 하나 이상 있다 |
+| 건너뛰는 파일 | Ledger와 Tracemark와 Hook 설정 폴더(`.ledger/`, `.tracemark/`, `.claude/`, `.codex/`, `.agents/`, `.githooks/`, `.github/`), `.gitignore`, `.gitattributes`, Markdown, LICENSE. `--only`, `--skip`(glob, 여러 번)으로 바꾼다 |
+| 실패 보고 | 파일마다 그 파일을 둔 Evidence가 왜 받치지 못하는지(Stale과 바뀐 경로, 판정 불가, Unbacked, 불일치, 기준 실행이 통과 아님, Evidence 없음) |
+
+에이전트는 보통 커밋한 뒤 답 끝에 Evidence를 남기므로, 마지막 커밋의 Evidence는 원장을 다시 커밋해야 verify에 보인다. 이것은 의도한 동작이다: 원장에 커밋되지 않은 Evidence는 CI가 볼 수 없다.
+
+| 확인 | 방법 | 결과 |
+| --- | --- | --- |
+| 받친 변경은 통과, 명령의 종료 코드 0 | `test_a_backed_change_passes` | 통과 |
+| Evidence 뒤에 고친 파일은 실패, 작업 트리에만 있는 새 Evidence는 세지 않음, 새 Evidence를 커밋하면 통과 | `test_an_edit_after_the_evidence_fails_until_new_evidence` | 통과 |
+| 근거 없는 Evidence, 실패한 실행을 통과로 인용한 Evidence, Evidence 없는 파일은 실패 | `test_unbacked_mismatched_and_missing_evidence_fail` | 통과 |
+| `--no-verify` 커밋은 trailer 없음으로 실패 | `test_a_commit_without_the_binder_fails` | 통과 |
+| 작업 트리의 변경과 원장 파일을 읽지 않음 | `test_reads_the_commit_not_the_work_tree` | 통과 |
+| `--only`, `--skip` | `test_only_and_skip_narrow_the_files` | 통과 |
+| 새 clone의 답이 같음 | `test_a_fresh_clone_gives_the_same_answer` | 통과 |
+| Commit Binder 설치 커밋이 없으면 `--base`를 요구 | `test_no_install_commit_needs_a_base` | 통과 |
+| 관계없는 커밋의 trailer가 `none` | `test_trailer_names_the_entries_of_the_changed_files` | 통과 |
+| simple ledger가 붙은 실제 프로젝트 | `replay/verify_replay.py`: 실제 서버, 실제로 돌린 시험, 단계마다 verify를 따로 실행. 고치고 시험하고 기록 커밋(통과), 시험 없이 고쳐 커밋(실패, E-01 Stale), 새 시험을 인용한 E-02 커밋(통과), `--no-verify` 커밋(실패, trailer 없음) | 통과, `evidence/m2/verify_replay/` |
+
+## 5. 남은 것
+
+- CI 한 단계(읽기 전용): 저장소를 공개한 뒤 GitHub Actions에서 `python -m tracemark verify`를 돌리고 `--json` 결과를 산출물로 남긴다. 줄이는 순서 3에 따라 수동 실행으로 대신할 수 있다.
+- 5주 차 대조: 같은 실행 ID를 다른 Evidence가 이미 썼는지, 실행한 명령이 Contract의 Done when에 적은 시험 명령인지.

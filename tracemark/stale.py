@@ -97,8 +97,9 @@ def current_hashes(root, paths):
     return out
 
 
-def evaluate(root, entries, runs):
-    """entries: {id: entry}; runs: run records. Returns {"evidence": {...}, "contracts": {...}}."""
+def evaluate(root, entries, runs, rev=None):
+    """entries: {id: entry}; runs: run records. Returns {"evidence": {...}, "contracts": {...}}.
+    The content now is the work tree's, or with `rev` the content of that commit (tracemark verify)."""
     runs_by_id = {r["id"]: r for r in runs if r.get("id")}
     trees = Trees(root)
     closed = common.closed_statuses(root)
@@ -125,7 +126,12 @@ def evaluate(root, entries, runs):
             base[p] = run_files[p] if p in run_files else tree.get(p)
         bases[eid] = (run["id"], base)
         evidence[eid] = {"state": None, "run": run["id"], "paths": sorted(base)}
-    now = current_hashes(root, {p for _, b in bases.values() for p in b})
+    wanted = {p for _, b in bases.values() for p in b}
+    if rev:
+        tree = trees.get(rev)
+        now = {p: tree.get(p) for p in wanted}
+    else:
+        now = current_hashes(root, wanted)
     for eid, (rid, base) in bases.items():
         moved = {p: {"then": h, "now": now[p]} for p, h in sorted(base.items()) if h != now[p]}
         if not base:

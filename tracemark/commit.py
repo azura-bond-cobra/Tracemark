@@ -3,7 +3,8 @@
 pre-commit   writes every run record (already redacted by the Run Recorder) to .tracemark/committed/runs.jsonl
              and stages it, so the commit carries the runs made up to that point. CI and `tracemark verify`
              read this file; .tracemark/runs.jsonl itself stays out of git.
-commit-msg   adds a `Ledger-Refs: C-01, E-03` trailer naming the ledger entries the commit's files belong to.
+commit-msg   adds a `Ledger-Refs: C-01, E-03` trailer naming the ledger entries the commit's files belong to
+             (`Ledger-Refs: none` when they belong to none).
 post-commit  stages the committed run file again: a path-limited commit (`git commit <path>`) is built in a
              temporary index, so without this the real index would show the file as deleted and untracked.
 
@@ -20,6 +21,7 @@ from . import common
 
 COMMITTED = common.COMMITTED
 TRAILER = "Ledger-Refs"
+NONE = "none"
 
 
 def committed_path(root):
@@ -95,13 +97,14 @@ def refs(root, paths):
 
 
 def add_trailer(root, msg_file):
-    """commit-msg: add or replace the Ledger-Refs trailer. Returns the ids written ([] writes nothing)."""
+    """commit-msg: add or replace the Ledger-Refs trailer. Returns the ids written. A commit whose files belong to
+    no entry still gets `Ledger-Refs: none`, so a commit without the trailer is one that skipped the Commit Binder
+    (--no-verify, a clone without install), which `tracemark verify` reports."""
     ids = refs(root, staged_files(root))
-    if ids:
-        done = common.git(root, "interpret-trailers", "--in-place", "--if-exists", "replace",
-                          "--trailer", "%s: %s" % (TRAILER, ", ".join(ids)), str(msg_file))
-        if done is None:
-            common.log(root, "commit: interpret-trailers failed on %s" % msg_file)
+    done = common.git(root, "interpret-trailers", "--in-place", "--if-exists", "replace",
+                      "--trailer", "%s: %s" % (TRAILER, ", ".join(ids) or NONE), str(msg_file))
+    if done is None:
+        common.log(root, "commit: interpret-trailers failed on %s" % msg_file)
     return ids
 
 
@@ -109,7 +112,7 @@ def read_trailer(message):
     """The ids of the Ledger-Refs trailer in a commit message, or None when there is none."""
     for line in reversed((message or "").splitlines()):
         if line.startswith(TRAILER + ":"):
-            return [x.strip() for x in line.split(":", 1)[1].split(",") if x.strip()]
+            return [x.strip() for x in line.split(":", 1)[1].split(",") if x.strip() and x.strip() != NONE]
     return None
 
 
