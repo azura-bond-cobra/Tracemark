@@ -1,0 +1,47 @@
+{
+ "rev": "40e0579d92563c26038a350dc772bfee2865e86f",
+ "base": "784ec55cdb9175362c2536d3134b23a0b875d0b4",
+ "commits": 3,
+ "runs": 1,
+ "evidence": 1,
+ "missing_trailer": [],
+ "files": {
+  "tank.py": {
+   "commits": [
+    "bf86c5780234"
+   ],
+   "backed_by": [
+    "E-01"
+   ],
+   "problems": []
+  }
+ },
+ "unbacked_files": [],
+ "skipped_files": [
+  ".agents/hooks.json",
+  ".claude/settings.json",
+  ".codex/hooks.json",
+  ".githooks/commit-msg",
+  ".githooks/post-commit",
+  ".githooks/pre-commit",
+  ".gitignore",
+  ".ledger/.gitignore",
+  ".ledger/API.md",
+  ".ledger/README.md",
+  ".ledger/SETUP.md",
+  ".ledger/config.default.json",
+  ".ledger/config.json",
+  ".ledger/hooks.py",
+  ".ledger/ledger.jsonl",
+  ".ledger/ledger.py",
+  ".ledger/lib.py",
+  ".ledger/server.py",
+  ".ledger/setup.py",
+  ".ledger/summarize.py",
+  ".ledger/viewer/app.js",
+  ".ledger/viewer/index.html",
+  ".ledger/viewer/style.css",
+  ".tracemark/committed/runs.jsonl"
+ ],
+ "pass": true
+}

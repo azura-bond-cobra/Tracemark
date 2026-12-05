@@ -1,7 +1,7 @@
 # Stale 전파 재생
 
-- 시각: 2026-12-05T18:28:27+09:00
-- Tracemark 커밋: c4bd01a08ffcc1c0c1acea64341e10ed35e70d15
+- 시각: 2026-12-05T19:08:51+09:00
+- Tracemark 커밋: f099f057632f5084c8be3bb78bd8d3800405cdbd
 - 실제 simple ledger 서버, `tracemark install`을 한 새 프로젝트, 실제로 돌린 시험
 
 | 확인 | 결과 |

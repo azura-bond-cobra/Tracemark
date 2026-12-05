@@ -1,7 +1,7 @@
 # 재생 결과
 
-- 시각: 2026-12-05T18:28:38+09:00
-- Tracemark 커밋: c4bd01a08ffcc1c0c1acea64341e10ed35e70d15
+- 시각: 2026-12-05T19:09:11+09:00
+- Tracemark 커밋: f099f057632f5084c8be3bb78bd8d3800405cdbd
 - 기준 2: 인용 10건 그대로 10/10, 인용 없는 10건 Unbacked 10/10
 - 기준 3: 실패한 실행을 통과로 인용한 5건 불일치 5/5
 - 기준 4: {"zip_identical": true, "no_extra_ledger_files": true, "kinds_unchanged": true, "events_through_adapter": true, "receipts_match_notes": true, "notes_match_binder": true, "stale_notes_match": true}
