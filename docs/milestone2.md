@@ -1,6 +1,6 @@
 # 두 번째 마일스톤: 커밋과 Stale과 verify
 
-계획(`docs/plan.md`)의 3~4주 차 몫이다: 파일 내용 해시로 Stale 판정과 Contract로의 전파, Commit Binder, `tracemark verify`, CI 한 단계. 이 문서는 끝난 것부터 채운다.
+계획(`docs/plan.md`)의 3~5주 차 몫이다: 파일 내용 해시로 Stale 판정과 Contract로의 전파, Commit Binder, `tracemark verify`, CI 한 단계, 실행 ID 재사용과 등록 시험 명령 대조. 이 문서는 끝난 것부터 채운다.
 
 ## 1. 바뀐 요구: 실행 기록은 커밋할 때 git에 남긴다
 
@@ -107,7 +107,33 @@ Decision으로의 전파는 하지 않는다(계획의 줄이는 순서 1). Stal
 | 관계없는 커밋의 trailer가 `none` | `test_trailer_names_the_entries_of_the_changed_files` | 통과 |
 | simple ledger가 붙은 실제 프로젝트 | `replay/verify_replay.py`: 실제 서버, 실제로 돌린 시험, 단계마다 verify를 따로 실행. 고치고 시험하고 기록 커밋(통과), 시험 없이 고쳐 커밋(실패, E-01 Stale), 새 시험을 인용한 E-02 커밋(통과), `--no-verify` 커밋(실패, trailer 없음) | 통과, `evidence/m2/verify_replay/` |
 
-## 5. 남은 것
+## 5. 실행 ID 재사용과 등록 시험 명령 대조
+
+계획의 5주 차 몫이다. 제안서 3.1절 ②의 대조 넷 가운데 첫 마일스톤에서 미룬 둘이고, 실습 과제 1의 위험 검토(Opus 5.5)가 든 "`exit 0` 같은 빈 실행"과 "남의 실행 인용"을 막는다. `binder.judge`가 원장 전체를 받으면 이 둘도 본다. Evidence Binder(note)와 `tracemark verify`(받치지 못하는 까닭) 모두 같은 함수를 쓴다.
+
+| 정한 것 | 내용 |
+| --- | --- |
+| 재사용 | Evidence가 통과 근거로 인용한 실행을, 다른 라운드에서 먼저 쓴 Evidence가 이미 통과 근거로 인용했으면 note "재사용: X-01는 E-01가 이미 통과 근거로 인용함". 먼저 쓴 Evidence는 그대로 받친다 |
+| 같은 라운드는 함께 쓸 수 있음 | 시험 한 번이 여러 주장을 받치는 일은 흔하다(전체 시험 한 번으로 Contract 둘). 한 답에서 함께 쓴 Evidence는 같은 실행을 인용해도 된다. 라운드는 원장 사건의 `round`(없으면 `touched`의 첫 라운드)로 안다 |
+| 실패 인용은 재사용이 아님 | 앞선 실패를 "X-03 실패 재현"처럼 다시 가리키는 것은 근거로 쓰는 것이 아니다 |
+| 등록 시험 명령 | Evidence가 `links`로 받치는 Contract의 "Done when"에 시험 명령이 있으면, Evidence가 통과로 인용했고 실제로 통과한 실행 가운데 하나 이상이 그 명령을 돌렸어야 한다. 아니면 note "등록 시험 명령 아님" |
+| 시험 명령을 찾는 법 | 백틱 안의 명령 가운데 알려진 실행기(python, pytest, npm, cargo, go, make 등)로 시작하는 것. 백틱이 없으면 글에서 실행기로 시작하는 부분을 한글, `;`, `,`, 끝의 "passes" 같은 말 앞에서 자른다. 백틱 없는 글에서는 go와 make를 실행기로 보지 않는다(보통 낱말이라서). 명령이 없는 Contract("test_tank 통과")는 대조하지 않는다 |
+| 같은 명령으로 보는 법 | 등록 명령의 낱말이 실행한 명령 안에 차례로 이어져 있다. 따옴표, `\`와 `/`, 앞의 `./`, Python 경로(`C:\...\python.exe`, python3, py)는 같게 보고, `-m`이 아닌 옵션(`-q`, `-v`)은 양쪽에서 뺀다. `python -m pytest`와 `pytest`는 같다. `cd sim && ...`처럼 앞에 다른 명령이 붙어도 된다 |
+| 대조하지 않는 것 | Evidence가 통과로 인용한 실행이 없거나 그 실행이 모두 실패했으면(이미 "불일치"), 등록 명령 대조는 하지 않는다 |
+| 다시 대조하는 때 | Evidence Binder는 "검사한 것"이 바뀐 Evidence만 다시 대조한다. 나중에 Contract의 Done when을 바꿔도 앞서 대조한 Evidence에 note를 새로 달지 않는다. verify는 매번 원장 전체로 다시 판정한다 |
+
+| 확인 | 방법 | 결과 |
+| --- | --- | --- |
+| 다른 라운드의 재인용은 재사용, 먼저 쓴 쪽은 그대로 | `test_a_run_cited_again_from_another_round_is_reuse` | 통과 |
+| 같은 라운드의 공유, 실패의 재인용은 괜찮음 | `test_same_round_may_share_a_run_and_failures_may_be_cited_again` | 통과 |
+| 원장 없이 부르면 앞의 두 대조만 | `test_without_the_ledger_only_the_first_two_checks_run` | 통과 |
+| 백틱 명령, 옵션 차이, Python 경로, 앞의 `cd` | `test_registered_command_in_backticks` | 통과 |
+| 글 속 명령 찾기, 명령 없는 Contract | `test_registered_command_in_plain_text_and_contracts_without_one` | 통과 |
+| 실패 인용과 실패한 실행은 명령 대조를 하지 않음 | `test_failure_citations_and_failed_runs_skip_the_command_check` | 통과 |
+| verify에서 재사용과 등록 명령 아닌 Evidence는 파일을 받치지 못함 | `test_reused_and_unregistered_runs_do_not_back_a_file` | 통과 |
+| simple ledger가 붙은 실제 프로젝트 | `replay/week5_replay.py`: 실제 서버, 실제로 돌린 명령, Evidence Binder의 UserPromptSubmit Hook. 라운드 1의 E-01과 E-02가 함께 인용한 X-01은 그대로, 라운드 2에서 X-01을 다시 인용한 E-03은 재사용, `python --version`을 인용한 E-04는 등록 시험 명령 아님, 시험을 다시 돌린 E-05는 그대로. 실제 서버의 Evidence에 `round`가 있음도 확인 | 통과, `evidence/m2/week5_replay/` |
+
+## 6. 남은 것
 
 - CI 한 단계(읽기 전용): 저장소를 공개한 뒤 GitHub Actions에서 `python -m tracemark verify`를 돌리고 `--json` 결과를 산출물로 남긴다. 줄이는 순서 3에 따라 수동 실행으로 대신할 수 있다.
-- 5주 차 대조: 같은 실행 ID를 다른 Evidence가 이미 썼는지, 실행한 명령이 Contract의 Done when에 적은 시험 명령인지.
+- Codex PostToolUse 기록기(5주 차의 다른 몫)는 줄이는 순서 2에 따라 뺀다.

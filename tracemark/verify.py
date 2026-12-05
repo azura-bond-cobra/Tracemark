@@ -12,8 +12,9 @@ Two checks:
      `none` included), so a commit without one skipped the binder (--no-verify, a clone without install).
   2. evidence: every file the range changed that still exists at <rev> and is not skipped has at least one
      Evidence that is fresh against <rev> (stale.py), whose base run passed and whose citations the binder accepts
-     (binder.judge). Skipped by default: the ledger's and Tracemark's folders, .githooks/, .github/, .gitignore,
-     .gitattributes, Markdown files and LICENSE files. --only and --skip (glob, repeatable) change that.
+     (binder.judge with the whole ledger: citations, run reuse, the linked Contract's registered test command).
+     Skipped by default: the ledger's and Tracemark's folders, .githooks/, .github/, .gitignore, .gitattributes,
+     Markdown files and LICENSE files. --only and --skip (glob, repeatable) change that.
 """
 import fnmatch
 import json
@@ -88,13 +89,13 @@ def skipped(path, only, skip):
     return any(fnmatch.fnmatchcase(path, g) for g in skip)
 
 
-def why_not(eid, ev, entry, runs_by_id):
+def why_not(eid, ev, entries, runs_by_id):
     """Why one Evidence that names the path does not back it, or None when it does."""
     if ev["state"] == "stale":
         return "%s Stale (%s)" % (eid, stale.describe_moved(ev["moved"]))
     if ev["state"] != "fresh":
         return "%s 판정 불가 (%s)" % (eid, ev.get("reason"))
-    note = binder.judge(entry, runs_by_id)
+    note = binder.judge(entries[eid], runs_by_id, entries)
     if note:
         return "%s %s" % (eid, note.replace("[Tracemark] ", ""))
     if runs_by_id[ev["run"]].get("status") != "pass":
@@ -133,7 +134,7 @@ def verify(root, rev="HEAD", base=None, only=None, skip=None):
                   or p in [stale.norm(root, f) for f in entries[k].get("files") or []]]
         backing, problems = [], []
         for k in naming:
-            reason = why_not(k, judged["evidence"][k], entries[k], runs_by_id)
+            reason = why_not(k, judged["evidence"][k], entries, runs_by_id)
             (problems if reason else backing).append(reason or k)
         files[p] = {"commits": paths[p], "backed_by": backing, "problems": [] if backing else problems or [
             "이 파일을 files에 둔 Evidence 없음"]}

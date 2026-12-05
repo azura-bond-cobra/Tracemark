@@ -6,6 +6,13 @@ Two checks (first milestone):
   2. exit code: what the text says about each cited run must match the run. A citation claims a pass unless
      the words next to it say it failed ("실패", "fail"; "실패 없이", "실패 0건" still claim a pass). A pass
      claim on a run that did not pass, or a failure claim on a run that passed, gets a "불일치" note.
+Two more checks need the other ledger entries (week 5 of the plan):
+  3. reuse: a run cited as a pass was already cited as a pass by an earlier Evidence from another round
+     ("재사용"). Evidence written in the same round may share one run: one test run can back several claims.
+  4. registered test command: when a Contract the Evidence links names its test command in "Done when"
+     (in backticks, or else a command that starts with a known runner such as python, pytest or npm), at least one
+     run that the Evidence cites as a pass, and that passed, must have run that command ("등록 시험 명령 아님"). Contracts without one are
+     not checked.
 The same pass asks the Stale Propagator (stale.py) what is stale now and notes each Evidence or Contract whose
 stale paths are new since its last note.
 Notes go through the ledger's adapter path (POST /api/rounds/<R>/commit with author "adapter",
@@ -29,6 +36,15 @@ NEG_FAIL_RE = re.compile(r"(?:실패|오류|\bfail(?:ed|s|ures?)?\b|\berrors?\b)
 CLAUSE_END = re.compile(r"[.;\n]|(?<!\d),\s|(?<![A-Za-z0-9])X-\d")
 PROTOCOL = 1
 MAX_COMMANDS = 20
+DONE = "Done when"
+RUNNERS = ("python", "pytest", "uv", "npm", "npx", "pnpm", "yarn", "node", "bun", "deno", "cargo", "dotnet", "mvn",
+           "gradle", "ctest", "tox", "nox", "go", "make")
+LOOSE_RUNNERS = RUNNERS[:-2] + ("python3", "py")   # without backticks "go" and "make" are too often plain words
+TICK = re.compile(r"`([^`\n]+)`")
+LOOSE = re.compile(r"(?<![\w./\\-])(?:%s)(?:\.exe)?\s[^\n`;,가-힣]*" % "|".join(LOOSE_RUNNERS), re.I)
+TRAILING = {"pass", "passes", "passed", "passing", "succeed", "succeeds", "succeeded", "green", "ok", "works", "cleanly"}
+CMD_TOKEN = re.compile(r"""[^\s"'`;|&()]+""")
+PYTHON_NAME = re.compile(r"^(?:python[\d.]*w?|py)$")
 
 
 def citations(text):
@@ -46,8 +62,98 @@ def citations(text):
     return out
 
 
-def judge(entry, runs_by_id):
-    """Return the note text for one Evidence entry, or None when it is backed."""
+def cmd_tokens(command):
+    """A command as comparable tokens: quotes dropped, \\ as /, no leading ./, any Python interpreter (a path,
+    python3, py, python.exe) as `python`, a runner's path as its name, and `python -m pytest` as `pytest`."""
+    toks = []
+    for t in CMD_TOKEN.findall(command or ""):
+        t = t.replace("\\", "/")
+        while t.startswith("./"):
+            t = t[2:]
+        name = t.rsplit("/", 1)[-1].lower()
+        name = name[:-4] if name.endswith(".exe") else name
+        if PYTHON_NAME.match(name):
+            t = "python"
+        elif name in RUNNERS:
+            t = name
+        toks.append(t)
+    out, i = [], 0
+    while i < len(toks):
+        if toks[i:i + 3] == ["python", "-m", "pytest"]:
+            out.append("pytest")
+            i += 3
+        else:
+            out.append(toks[i])
+            i += 1
+    return out
+
+
+def registered(contract):
+    """Test commands a Contract's "Done when" names: the backticked commands that start with a runner, or, when
+    there are none, the commands in the text that start with one (cut at Korean text, ; or , and at trailing
+    words such as "passes")."""
+    text = (contract.get("fields") or {}).get(DONE) or ""
+    found = [m.strip() for m in TICK.findall(text) if (cmd_tokens(m) or [""])[0] in RUNNERS]
+    if found:
+        return found
+    for m in LOOSE.finditer(text):
+        words = m.group(0).strip().rstrip(".:").split()
+        while words and words[-1].lower().strip(".:!") in TRAILING:
+            words.pop()
+        if len(words) > 1 and (words[1].startswith("-") or re.match(r"[A-Za-z_]", words[1])):
+            found.append(" ".join(words))
+    return found
+
+
+def ran(command, wanted):
+    """True when the run's command contains the registered command's tokens in a row. Options (tokens starting with
+    -, except -m) are left out on both sides, so `-v` or `-q` added or dropped does not matter."""
+    have, want = ([t for t in cmd_tokens(c) if t == "-m" or not t.startswith("-")] for c in (command, wanted))
+    return bool(want) and any(have[i:i + len(want)] == want for i in range(len(have) - len(want) + 1))
+
+
+def origin(entry):
+    """The round an entry was added in, when the ledger says."""
+    return entry.get("round") or (entry.get("touched") or [None])[0]
+
+
+def reused(entry, cites, entries):
+    """Runs this Evidence cites as a pass that an earlier Evidence from another round already cited as a pass."""
+    mine = {rid for rid, claim in cites if claim == "pass"}
+    here, eid = origin(entry), entry.get("id")
+    first = {}
+    for k in sorted((k for k, e in entries.items() if e.get("kind") == "evidence" and k != eid
+                     and (eid is None or common.id_key(k) < common.id_key(eid))), key=common.id_key):
+        if here is not None and origin(entries[k]) == here:
+            continue
+        for rid, claim in citations((entries[k].get("fields") or {}).get(FIELD, "")):
+            if claim == "pass" and rid in mine:
+                first.setdefault(rid, k)
+    return ["재사용: %s는 %s가 이미 통과 근거로 인용함" % (rid, k) for rid, k in
+            sorted(first.items(), key=lambda x: common.id_key(x[0]))]
+
+
+def short(command, n=60):
+    command = " ".join((command or "").split())
+    return command if len(command) <= n else command[:n - 3] + "..."
+
+
+def unregistered(entry, cites, runs_by_id, entries):
+    """The note part when no passing run the Evidence cites as a pass ran a linked Contract's test command."""
+    wanted = [(c, cmd) for c in entry.get("links") or [] if (entries.get(c) or {}).get("kind") == "contract"
+              for cmd in registered(entries[c])]
+    passed = [runs_by_id[rid] for rid, claim in cites
+              if claim == "pass" and runs_by_id.get(rid, {}).get("status") == "pass"]
+    if not wanted or not passed or any(ran(r.get("command"), cmd) for r in passed for _, cmd in wanted):
+        return None
+    return "등록 시험 명령 아님: 통과로 인용한 %s가 %s의 Done when 명령을 돌리지 않음" % (
+        ", ".join("%s(`%s`)" % (r["id"], short(r.get("command"))) for r in passed),
+        ", ".join("%s `%s`" % (c, cmd) for c, cmd in wanted))
+
+
+def judge(entry, runs_by_id, entries=None):
+    """Return the note text for one Evidence entry, or None when it is backed. With `entries` ({id: entry}, the
+    whole ledger) the reuse and registered-command checks run too."""
     text = (entry.get("fields") or {}).get(FIELD, "")
     cites = citations(text)
     if not cites:
@@ -62,6 +168,11 @@ def judge(entry, runs_by_id):
             problems.append("불일치: %s를 통과 근거로 인용했지만 그 실행은 %s" % (rid, describe(run)))
         elif claim == "fail" and run.get("status") == "pass":
             problems.append("불일치: %s를 실패로 인용했지만 그 실행은 exit 0" % rid)
+    if entries is not None:
+        problems += reused(entry, cites, entries)
+        miss = unregistered(entry, cites, runs_by_id, entries)
+        if miss:
+            problems.append(miss)
     if not problems:
         return None
     head = "[Tracemark] Unbacked: " if unknown == len(problems) else "[Tracemark] "
@@ -149,7 +260,7 @@ def bind(data, root=None, wait=20.0):
         runs = {r["id"]: r for r in common.all_runs(root)}
         notes, before = {}, set()
         for e in todo:
-            n = judge(e, runs)
+            n = judge(e, runs, by_id)
             if n and already_noted(e, n):
                 before.add(e["id"])
             elif n:
@@ -202,7 +313,7 @@ def bind(data, root=None, wait=20.0):
     if sent_ev:
         lines.append("[Tracemark] Evidence 대조 결과 (Ledger에 note로 남김):")
         lines += ["- %s %s" % (eid, notes[eid].replace("[Tracemark] ", "")) for eid in sent_ev]
-        lines.append("근거 없는 Evidence는 시험을 다시 돌려 그 X-ID를 인용한 Evidence로 새로 남김")
+        lines.append("근거 없는 Evidence는 Contract의 Done when 시험을 다시 돌려 새 X-ID를 인용한 Evidence로 새로 남김")
     if sent_stale:
         lines.append("[Tracemark] Stale 새로 생김 (Ledger에 note로 남김):")
         lines += ["- %s %s" % (k, stale_notes[k][1].replace("[Tracemark] ", "")) for k in sent_stale]

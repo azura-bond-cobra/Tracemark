@@ -163,6 +163,67 @@ class JudgeTest(unittest.TestCase):
         self.assertIsNone(self.note("X-11 실패를 재현했고 고친 뒤 X-01 통과"))
 
 
+class WeekFiveJudgeTest(unittest.TestCase):
+    """Run reuse and the Contract's registered test command (binder.judge with the whole ledger)."""
+    runs = {"X-01": {"id": "X-01", "status": "pass", "command": "python -m unittest -v test_tank"},
+            "X-02": {"id": "X-02", "status": "pass", "command": "echo ok"},
+            "X-03": {"id": "X-03", "status": "fail", "exit_code": 1, "command": "python -m unittest test_tank"},
+            "X-04": {"id": "X-04", "status": "pass", "command": r"cd sim && C:\Py\python.exe -m unittest test_tank"}}
+
+    def ev(self, eid, text, rnd="R-01", links=()):
+        return {"id": eid, "kind": "evidence", "round": rnd, "links": list(links), "fields": {"검사한 것": text}}
+
+    def note(self, entries, eid):
+        return binder.judge(entries[eid], self.runs, entries)
+
+    def test_a_run_cited_again_from_another_round_is_reuse(self):
+        es = {e["id"]: e for e in [self.ev("E-01", "X-01 통과"), self.ev("E-02", "X-01 통과", "R-02")]}
+        self.assertIsNone(self.note(es, "E-01"), "the first Evidence to cite a run owns it")
+        self.assertEqual(self.note(es, "E-02"), "[Tracemark] 재사용: X-01는 E-01가 이미 통과 근거로 인용함")
+
+    def test_same_round_may_share_a_run_and_failures_may_be_cited_again(self):
+        es = {e["id"]: e for e in [self.ev("E-01", "X-01 통과"), self.ev("E-02", "X-01 통과"),
+                                   self.ev("E-03", "X-03 실패"), self.ev("E-04", "X-03 실패 재현, X-04 통과", "R-02")]}
+        self.assertIsNone(self.note(es, "E-02"))
+        self.assertIsNone(self.note(es, "E-04"))
+
+    def test_without_the_ledger_only_the_first_two_checks_run(self):
+        e = self.ev("E-02", "X-02 통과", "R-02", ["C-01"])
+        self.assertIsNone(binder.judge(e, self.runs))
+
+    def test_registered_command_in_backticks(self):
+        c = {"id": "C-01", "kind": "contract", "fields": {"Done when": "`python -m unittest test_tank` 통과"}}
+        es = {"C-01": c}
+        for eid, text, rnd in [("E-01", "X-01 통과", "R-01"), ("E-02", "X-02 통과", "R-02"),
+                               ("E-03", "X-02 통과, X-04 통과", "R-02")]:
+            es[eid] = self.ev(eid, text, rnd, ["C-01"])
+        self.assertIsNone(self.note(es, "E-01"), "extra flags are fine")
+        self.assertEqual(self.note(es, "E-02"), "[Tracemark] 등록 시험 명령 아님: 통과로 인용한 X-02(`echo ok`)가 "
+                                                "C-01 `python -m unittest test_tank`의 Done when 명령을 돌리지 않음")
+        self.assertIsNone(self.note(es, "E-03"), "one cited run of the registered command is enough; a path to "
+                                                 "python.exe and a cd before it count")
+
+    def test_registered_command_in_plain_text_and_contracts_without_one(self):
+        for done, want in [("python -m unittest test_tank 가 통과. 외부 패키지 없음", ["python -m unittest test_tank"]),
+                           ("npm test passes", ["npm test"]), ("pytest tests/ 통과", ["pytest tests/"]),
+                           ("test_tank 통과", []), ("Python 3.12에서 돌아감", []), ("go home and make it green", []),
+                           ("`go test ./...`와 `make lint`", ["go test ./...", "make lint"])]:
+            self.assertEqual(binder.registered({"fields": {"Done when": done}}), want, done)
+        self.assertTrue(binder.ran("python -m pytest tests/ -q", "pytest tests/"))
+        self.assertFalse(binder.ran("python -m unittest test_other", "python -m unittest test_tank"))
+        es = {"C-01": {"id": "C-01", "kind": "contract", "fields": {"Done when": "test_tank 통과"}},
+              "E-01": self.ev("E-01", "X-02 통과", links=["C-01"])}
+        self.assertIsNone(self.note(es, "E-01"), "no registered command, nothing to compare")
+
+    def test_failure_citations_and_failed_runs_skip_the_command_check(self):
+        c = {"id": "C-01", "kind": "contract", "fields": {"Done when": "`python -m unittest test_tank`"}}
+        es = {"C-01": c, "E-01": self.ev("E-01", "X-03 실패 재현", links=["C-01"]),
+              "E-02": self.ev("E-02", "X-03 통과", "R-02", ["C-01"])}
+        self.assertIsNone(self.note(es, "E-01"))
+        self.assertNotIn("등록 시험 명령", self.note(es, "E-02"))
+        self.assertIn("불일치", self.note(es, "E-02"))
+
+
 class AuditTest(unittest.TestCase):
     def test_cancelled_needs_the_message_at_the_start(self):
         self.assertTrue(cli.cancelled({"is_error": True, "text": "The user doesn't want to proceed with this tool use."}))
@@ -603,6 +664,30 @@ class VerifyTest(unittest.TestCase):
         git(d, "clone", "-q", str(d), str(clone))
         here, there = self.verify(d), self.verify(clone)
         self.assertEqual({k: v for k, v in there.items()}, here)
+
+    def test_reused_and_unregistered_runs_do_not_back_a_file(self):
+        d = self.project()
+        (d / "a.py").write_text("x = 2\n", encoding="utf-8")
+        (d / "b.py").write_text("y = 2\n", encoding="utf-8")
+        (d / "c.py").write_text("z = 2\n", encoding="utf-8")
+        good = self.run_cmd(d)
+        empty = self.run_cmd(d, "echo ok")
+        self.ledger(d)
+        events = [{"ev": "add", "id": "C-01", "kind": "contract", "status": "열림", "seq": 1,
+                   "fields": {"Done when": "`python -m unittest test_a` 통과"}}]
+        for i, (eid, text, files, rnd) in enumerate([("E-01", "%s 통과" % good, ["a.py"], "R-01"),
+                                                     ("E-02", "%s 통과" % good, ["b.py"], "R-02"),
+                                                     ("E-03", "%s 통과" % empty, ["c.py"], "R-02")], 2):
+            events.append({"ev": "add", "id": eid, "kind": "evidence", "links": ["C-01"], "files": files,
+                           "round": rnd, "fields": {"검사한 것": text}, "seq": i})
+        (d / ".ledger" / "ledger.jsonl").write_text("".join(json.dumps(e, ensure_ascii=False) + "\n" for e in events),
+                                                    encoding="utf-8")
+        git(d, "add", "-A")
+        git(d, "commit", "-q", "-m", "three files")
+        res = self.verify(d)
+        self.assertEqual(res["unbacked_files"], ["b.py", "c.py"], verify.report(res))
+        self.assertEqual(res["files"]["b.py"]["problems"], ["E-02 재사용: %s는 E-01가 이미 통과 근거로 인용함" % good])
+        self.assertIn("E-03 등록 시험 명령 아님", res["files"]["c.py"]["problems"][0])
 
     def test_no_install_commit_needs_a_base(self):
         d = StaleTest.project(self)
