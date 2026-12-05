@@ -1,0 +1,39 @@
+commit 2ee3cb3, 2026-12-05T14:34:05+09:00
+python -m unittest discover tests -v
+test_cancelled_needs_the_message_at_the_start (test_tracemark.AuditTest.test_cancelled_needs_the_message_at_the_start) ... ok
+test_expected_status (test_tracemark.AuditTest.test_expected_status) ... ok
+test_commit_carries_every_run_and_leaves_a_clean_tree (test_tracemark.CommitBinderTest.test_commit_carries_every_run_and_leaves_a_clean_tree) ... ok
+test_fresh_clone_without_config_commits_untouched (test_tracemark.CommitBinderTest.test_fresh_clone_without_config_commits_untouched) ... ok
+test_install_keeps_other_gitignore_lines (test_tracemark.CommitBinderTest.test_install_keeps_other_gitignore_lines) ... ok
+test_install_refuses_active_hooks_and_other_hooks_path (test_tracemark.CommitBinderTest.test_install_refuses_active_hooks_and_other_hooks_path) ... ok
+test_no_verify_skips_the_run_file_and_trailer (test_tracemark.CommitBinderTest.test_no_verify_skips_the_run_file_and_trailer) ... ok
+test_path_limited_commit_is_restaged (test_tracemark.CommitBinderTest.test_path_limited_commit_is_restaged) ... ok
+test_trailer_names_the_entries_of_the_changed_files (test_tracemark.CommitBinderTest.test_trailer_names_the_entries_of_the_changed_files) ... ok
+test_hook_never_fails_the_agent (test_tracemark.HookTest.test_hook_never_fails_the_agent) ... ok
+test_backed_forms (test_tracemark.JudgeTest.test_backed_forms) ... ok
+test_failed_run_cited_as_fail_is_fine (test_tracemark.JudgeTest.test_failed_run_cited_as_fail_is_fine) ... ok
+test_failed_run_cited_as_pass (test_tracemark.JudgeTest.test_failed_run_cited_as_pass) ... ok
+test_passed_run_cited_as_fail (test_tracemark.JudgeTest.test_passed_run_cited_as_fail) ... ok
+test_two_runs_each_with_its_own_verdict (test_tracemark.JudgeTest.test_two_runs_each_with_its_own_verdict) ... ok
+test_unbacked (test_tracemark.JudgeTest.test_unbacked) ... ok
+test_background_start_is_not_a_pass (test_tracemark.OutcomeTest.test_background_start_is_not_a_pass) ... ok
+test_exit_code_after_a_notice_line (test_tracemark.OutcomeTest.test_exit_code_after_a_notice_line) ... ok
+test_exit_code_line (test_tracemark.OutcomeTest.test_exit_code_line) ... ok
+test_interrupt (test_tracemark.OutcomeTest.test_interrupt) ... ok
+test_no_exit_code (test_tracemark.OutcomeTest.test_no_exit_code) ... ok
+test_post_tool_use_is_pass (test_tracemark.OutcomeTest.test_post_tool_use_is_pass) ... ok
+test_post_tool_use_text_with_exit_code (test_tracemark.OutcomeTest.test_post_tool_use_text_with_exit_code) ... ok
+test_ids_hashes_and_dedup (test_tracemark.RecordTest.test_ids_hashes_and_dedup) ... ok
+test_ids_never_reused (test_tracemark.RecordTest.test_ids_never_reused) ... ok
+test_other_tools_ignored (test_tracemark.RecordTest.test_other_tools_ignored) ... ok
+test_parallel_calls_get_distinct_ids (test_tracemark.RecordTest.test_parallel_calls_get_distinct_ids) ... ok
+test_stale_lock_is_broken_and_others_kept (test_tracemark.RecordTest.test_stale_lock_is_broken_and_others_kept) ... ok
+test_tracemark_folder_not_in_files (test_tracemark.RecordTest.test_tracemark_folder_not_in_files) ... ok
+test_home (test_tracemark.RedactTest.test_home) ... ok
+test_ordinary_text_kept (test_tracemark.RedactTest.test_ordinary_text_kept) ... ok
+test_secrets (test_tracemark.RedactTest.test_secrets) ... ok
+
+----------------------------------------------------------------------
+Ran 32 tests in 23.420s
+
+OK
