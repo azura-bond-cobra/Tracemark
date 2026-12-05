@@ -76,7 +76,8 @@ Decision으로의 전파는 하지 않는다(계획의 줄이는 순서 1). Stal
 | 사라진 경로는 Stale, 근거 없는 Evidence는 판정 불가, 실패로 인용한 실행도 기준이 됨 | `test_gone_path_is_stale_and_missing_basis_is_unknown` | 통과 |
 | 새 clone이 커밋된 실행 기록만으로 판정 | `test_a_fresh_clone_judges_from_the_committed_runs` | 통과 |
 | note는 바뀐 경로의 묶음이 새로 생길 때 한 번 | `test_binder_notes_each_new_stale_state_once`(Ledger 서버 대신 원장 파일을 쓰는 가짜 `lib.py`) | 통과 |
-| simple ledger가 붙은 실제 프로젝트 | `replay/stale_replay.py`: 실제 서버, `tracemark install`, 실제로 돌린 시험. 고치고 시험하고 커밋한 뒤 fresh, 시험 없이 다시 고치면 E-01 Stale과 C-01 "Evidence 다시 필요" note 한 번씩, 새 시험을 인용한 E-02 뒤 C-01 풀림, 기준 4 통과 | `evidence/m2/stale_replay/` |
+| simple ledger가 붙은 실제 프로젝트 | `replay/stale_replay.py`: 실제 서버, `tracemark install`, 실제로 돌린 시험. 고치고 시험하고 커밋한 뒤 fresh, 시험 없이 다시 고치면 E-01 Stale과 C-01 "Evidence 다시 필요" note 한 번씩, 새 시험을 인용한 E-02 뒤 C-01 풀림, 기준 4 통과 | 통과, `evidence/m2/stale_replay/` |
+| 첫 마일스톤의 재생 기준 2~4 (기준 4에 "Stale note가 붙은 항목이 Binder가 남긴 것과 같음"을 더함) | `replay/replay.py --out evidence/m2/replay` | 통과, `evidence/m2/replay/` |
 
 ## 4. 남은 것
 

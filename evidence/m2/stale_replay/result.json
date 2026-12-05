@@ -1,0 +1,97 @@
+{
+ "time": "2026-12-05T18:28:27+09:00",
+ "project": "replay-20261205-182818",
+ "tracemark_commit": "c4bd01a08ffcc1c0c1acea64341e10ed35e70d15",
+ "steps": [
+  {
+   "step": "라운드 1: tank.py 고침, X-01 통과, 커밋, C-01과 E-01 기록",
+   "commit_trailer": null
+  },
+  {
+   "step": "프롬프트 2: 대조",
+   "context": "[Tracemark] Evidence E-01 : 인용한 실행 기록과 맞음",
+   "E-01": "fresh",
+   "C-01_needs": [],
+   "brief": null
+  },
+  {
+   "step": "프롬프트 3: 시험 없이 tank.py를 다시 고친 뒤",
+   "context": "[Tracemark] Stale 새로 생김 (Ledger에 note로 남김):\n- E-01 Stale: 기준 실행 X-01 뒤로 내용이 바뀜 (tank.py 바뀜)\n- C-01 Evidence 다시 필요: E-01의 tank.py가 그 실행 뒤에 바뀜\n바뀐 파일의 시험을 다시 돌려 새 X-ID를 인용하고 그 Contract를 links에 둔 Evidence를 남김",
+   "E-01": "stale",
+   "C-01_needs": [
+    {
+     "evidence": "E-01",
+     "paths": [
+      "tank.py"
+     ]
+    }
+   ],
+   "brief": "[Tracemark] Stale: Evidence가 기댄 파일의 내용이 그 실행 뒤에 바뀜\n- E-01 (X-01 기준): tank.py 바뀜\n- C-01 [열림] Evidence 다시 필요: E-01의 tank.py\n바뀐 파일의 시험을 다시 돌려 새 X-ID를 인용하고 그 Contract를 links에 둔 Evidence를 남김"
+  },
+  {
+   "step": "프롬프트 4: X-02 통과를 인용한 E-02 뒤",
+   "context": "[Tracemark] Evidence E-02 : 인용한 실행 기록과 맞음",
+   "E-01": "stale",
+   "E-01_superseded_by": [
+    "E-02"
+   ],
+   "E-02": "fresh",
+   "C-01_needs": [],
+   "brief": null
+  }
+ ],
+ "notes": {
+  "R-01": [],
+  "C-01": [
+   "[Tracemark] Evidence 다시 필요: E-01의 tank.py가 그 실행 뒤에 바뀜"
+  ],
+  "E-01": [
+   "[Tracemark] Stale: 기준 실행 X-01 뒤로 내용이 바뀜 (tank.py 바뀜)"
+  ],
+  "R-02": [],
+  "R-03": [],
+  "E-02": [],
+  "R-04": []
+ },
+ "checks": {
+  "commit_after_check_is_fresh": true,
+  "edit_makes_evidence_and_contract_stale": true,
+  "stale_noted_once_each": true,
+  "new_evidence_clears_contract": true,
+  "ledger_check": true
+ },
+ "check4": {
+  "zip_files_identical": 14,
+  "zip_diffs": [],
+  "extra_ledger_files": [],
+  "kinds_unchanged": true,
+  "tracemark_events": 3,
+  "commit_events": 1,
+  "note_events": 2,
+  "receipt_notes": 2,
+  "binder_checked": 2,
+  "binder_noted": [],
+  "stale_noted": [
+   "C-01",
+   "E-01"
+  ],
+  "commit_authors": [
+   "adapter"
+  ],
+  "note_authors": [
+   "agent"
+  ],
+  "bad_events": [],
+  "conditions": {
+   "zip_identical": true,
+   "no_extra_ledger_files": true,
+   "kinds_unchanged": true,
+   "events_through_adapter": true,
+   "receipts_match_notes": true,
+   "notes_match_binder": true,
+   "stale_notes_match": true
+  },
+  "pass": true
+ },
+ "pass": true
+}
