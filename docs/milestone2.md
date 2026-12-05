@@ -49,8 +49,36 @@ simple ledger의 Stop Hook은 라운드 시작과 끝의 `git_snapshot()`(`.ledg
 | `.gitignore`의 다른 줄을 지키고 두 번 설치해도 같음 | `test_install_keeps_other_gitignore_lines` | 통과 |
 | simple ledger가 붙은 실제 프로젝트 | `replay/replay.py`가 만든 프로젝트(Evidence 25건)에서 `tank.py`를 고쳐 한 번 커밋 | 커밋에 실행 기록 15건이 실리고 trailer `Ledger-Refs: C-01, E-25`. 재생의 기준 2~4는 그대로 통과 |
 
-## 3. 남은 것
+## 3. Stale Propagator
 
-- Stale Propagator: Evidence가 인용한 실행의 파일 해시와 지금 작업 트리를 견주어 Stale을 판정하고, `links`를 따라 Contract에 퍼뜨리고, 세션 안내에 목록을 넣는다.
+`tracemark/stale.py`. 강의의 simple ledger는 Stale을 꺼 두었다(`server.py`의 `STALE = False`, "기록하고 나서 커밋하면 그 라운드의 항목이 모두 걸림"). Tracemark는 커밋이 아니라 파일 내용으로 판정해서 이 문제를 피한다.
+
+| 정한 것 | 내용 |
+| --- | --- |
+| 판정 근거 | Evidence의 `files`와, 기준 실행의 명령이 부른 시험 파일(이름이 `test`로 시작, `_test.py`로 끝남, `tests/` 아래. `tests.test_b` 같은 모듈 이름도 경로로 읽음) |
+| 기준 실행 | Evidence가 인용한 실행 가운데 통과한 가장 새 것, 없으면 인용한 가장 새 것 |
+| 그때 내용 | 기준 실행 기록의 `files`에 있으면 그 해시, 없으면 그 실행의 HEAD에 있던 blob, 둘 다 없으면 "없던 파일" |
+| Stale | 지금 작업 트리의 내용 해시가 그때와 다른 경로가 하나라도 있음. 경로가 사라져도 Stale |
+| 판정 불가 | `files`가 빈 Evidence, 인용한 실행이 기록에 없는 Evidence |
+| Contract로 전파 | Contract에 `links`로 이어진 Stale Evidence의 바뀐 경로를, 같은 Contract에 이어진 더 뒤의 fresh Evidence가 덮지 않으면 "Evidence 다시 필요" |
+| 대신한 Evidence | Stale Evidence의 바뀐 경로를 모두 더 뒤의 fresh Evidence가 덮으면 그 ID를 `superseded_by`로 두고 세션 안내에서 뺀다 |
+| 보이는 곳 | SessionStart Hook의 세션 안내, 다음 프롬프트 때 adapter 길의 note(Evidence와 Contract마다 바뀐 경로의 묶음이 새로 생길 때 한 번), `python -m tracemark stale` |
+| 실행 기록 | `committed/runs.jsonl`과 `runs.jsonl`을 합쳐 읽는다. 새로 clone한 저장소와 CI는 커밋된 파일만으로 같은 판정을 한다 |
+
+Decision으로의 전파는 하지 않는다(계획의 줄이는 순서 1). Stale은 표시만 하고 아무것도 막지 않는다.
+
+| 확인 | 방법 | 결과 |
+| --- | --- | --- |
+| 시험한 뒤 커밋해도 fresh | `test_commit_after_the_check_keeps_evidence_fresh` | 통과 |
+| 시험한 뒤 고치면 Evidence와 Contract가 Stale, 세션 안내와 SessionStart Hook 출력에 나옴, 되돌리면 fresh | `test_edit_after_the_check_makes_evidence_and_contract_stale` | 통과 |
+| 명령이 부른 시험 파일이 근거에 들어가고, 시험 파일이 아닌 모듈은 들어가지 않음 | `test_test_files_named_by_the_command_count` | 통과 |
+| 같은 Contract의 더 뒤 fresh Evidence가 전파를 거둠, 다른 Contract의 Evidence는 거두지 않음 | `test_later_fresh_evidence_on_the_same_contract_clears_it`, `test_fresh_evidence_on_another_contract_does_not_clear_it` | 통과 |
+| 사라진 경로는 Stale, 근거 없는 Evidence는 판정 불가, 실패로 인용한 실행도 기준이 됨 | `test_gone_path_is_stale_and_missing_basis_is_unknown` | 통과 |
+| 새 clone이 커밋된 실행 기록만으로 판정 | `test_a_fresh_clone_judges_from_the_committed_runs` | 통과 |
+| note는 바뀐 경로의 묶음이 새로 생길 때 한 번 | `test_binder_notes_each_new_stale_state_once`(Ledger 서버 대신 원장 파일을 쓰는 가짜 `lib.py`) | 통과 |
+| simple ledger가 붙은 실제 프로젝트 | `replay/stale_replay.py`: 실제 서버, `tracemark install`, 실제로 돌린 시험. 고치고 시험하고 커밋한 뒤 fresh, 시험 없이 다시 고치면 E-01 Stale과 C-01 "Evidence 다시 필요" note 한 번씩, 새 시험을 인용한 E-02 뒤 C-01 풀림, 기준 4 통과 | `evidence/m2/stale_replay/` |
+
+## 4. 남은 것
+
 - `tracemark verify`: 바뀐 파일마다 Stale이 아닌 통과 Evidence가 있는지, trailer 없는 커밋이 있는지 `committed/runs.jsonl`과 `ledger.jsonl`로 본다.
 - CI 한 단계(읽기 전용).

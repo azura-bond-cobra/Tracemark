@@ -18,7 +18,7 @@ from pathlib import Path
 
 from . import common
 
-COMMITTED = ".tracemark/committed/runs.jsonl"
+COMMITTED = common.COMMITTED
 TRAILER = "Ledger-Refs"
 
 

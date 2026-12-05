@@ -11,6 +11,7 @@ from pathlib import Path
 
 DIR = ".tracemark"
 RUNS = "runs.jsonl"
+COMMITTED = DIR + "/committed/" + RUNS
 SKIP_PREFIXES = (".ledger/", ".tracemark/", ".claude/", ".codex/", ".agents/")
 NOWIN = 0x08000000 if os.name == "nt" else 0
 
@@ -92,9 +93,9 @@ class Lock:
             pass
 
 
-def read_runs(root):
-    """(records, number of lines that could not be read)."""
-    p = runs_path(root)
+def read_runs(root, path=None):
+    """(records, number of lines that could not be read) of runs.jsonl, or of another run file."""
+    p = path or runs_path(root)
     out, bad = [], 0
     if not p.exists():
         return out, bad
@@ -111,6 +112,19 @@ def read_runs(root):
 
 def runs(root):
     return read_runs(root)[0]
+
+
+def committed_runs(root):
+    """The run records the last commit carried (.tracemark/committed/runs.jsonl in the work tree)."""
+    return read_runs(root, root / COMMITTED)[0]
+
+
+def all_runs(root):
+    """Committed runs and runs.jsonl together, one record per id (runs.jsonl wins), in id order. A fresh
+    clone or CI has only the committed file; a working clone's runs.jsonl holds everything it recorded."""
+    out = {r["id"]: r for r in committed_runs(root) if r.get("id")}
+    out.update({r["id"]: r for r in runs(root) if r.get("id")})
+    return [out[k] for k in sorted(out, key=id_key)]
 
 
 def next_id(root, records):

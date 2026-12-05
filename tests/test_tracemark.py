@@ -13,7 +13,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
 
-from tracemark import binder, cli, commit, common, recorder  # noqa: E402
+from tracemark import binder, cli, commit, common, recorder, stale  # noqa: E402
 
 
 def git_project():
@@ -300,6 +300,203 @@ class CommitBinderTest(unittest.TestCase):
             cli.install(d)
         self.assertEqual((d / ".gitignore").read_text(encoding="utf-8").splitlines(),
                          ["build/", ".tracemark/*", "!.tracemark/committed/"])
+
+
+FAKE_LEDGER_LIB = '''"""Stand-in for the ledger's lib.py: entries are folded from ledger.jsonl, notes are appended to it."""
+import json
+from pathlib import Path
+
+from tracemark import common
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+class LedgerError(Exception):
+    pass
+
+
+class Unreachable(LedgerError):
+    pass
+
+
+def load_config():
+    return {}
+
+
+def api(cfg, method, path, body=None):
+    if path == "/api/capabilities":
+        return {"protocol": 1}
+    if path == "/api/entries":
+        return {"entries": list(common.ledger_entries(ROOT).values())}
+    if path.startswith("/api/rounds/current"):
+        return {"round": "R-" + (ROOT / ".ledger" / "prompt").read_text(encoding="utf-8")}
+    if path.startswith("/api/entries/R-"):
+        return {"prompt": path[len("/api/entries/R-"):]}
+    with open(ROOT / ".ledger" / "ledger.jsonl", "a", encoding="utf-8") as f:
+        for c in body["commands"]:
+            f.write(json.dumps({"ev": "note", "id": c["id"], "text": c["text"], "via": body["via"]},
+                               ensure_ascii=False) + "\\n")
+    return {"receipt": []}
+'''
+
+
+class StaleTest(unittest.TestCase):
+    def project(self):
+        d = git_project()
+        (d / "test_a.py").write_text("import a\n", encoding="utf-8")
+        (d / "tests").mkdir()
+        (d / "tests" / "test_b.py").write_text("import a\n", encoding="utf-8")
+        git(d, "add", ".")
+        git(d, "commit", "-q", "-m", "tests")
+        return d
+
+    def run_cmd(self, d, cmd="python -m unittest test_a", ok=True):
+        resp = {"tool_response": {"stdout": ""}} if ok else {"error": "Exit code 1\nboom"}
+        n = len(common.runs(d)) + 1
+        rec, _ = recorder.record("PostToolUse" if ok else "PostToolUseFailure",
+                                 dict({"tool_name": "Bash", "tool_input": {"command": cmd}, "tool_use_id": "s%d" % n},
+                                      **resp), d)
+        return rec["id"]
+
+    def ledger(self, d, *evidence):
+        """C-01 open; each Evidence is (id, cited text, files, links)."""
+        (d / ".ledger").mkdir(exist_ok=True)
+        kinds = [{"key": "contract", "closed": ["완료", "중단"]}, {"key": "evidence", "closed": []}]
+        (d / ".ledger" / "config.json").write_text(json.dumps({"kinds": kinds}), encoding="utf-8")
+        events = [{"ev": "add", "id": "C-01", "kind": "contract", "status": "열림", "seq": 1}]
+        for i, (eid, cited, files, links) in enumerate(evidence, 2):
+            events.append({"ev": "add", "id": eid, "kind": "evidence", "links": list(links), "files": list(files),
+                           "fields": {"검사한 것": cited}, "seq": i})
+        (d / ".ledger" / "ledger.jsonl").write_text("".join(json.dumps(e, ensure_ascii=False) + "\n" for e in events),
+                                                    encoding="utf-8")
+
+    def judge(self, d):
+        return stale.evaluate(d, *stale.load(d))
+
+    def checked_after_edit_and_commit(self):
+        d = self.project()
+        (d / "a.py").write_text("x = 2\n", encoding="utf-8")
+        rid = self.run_cmd(d)
+        self.ledger(d, ("E-01", "%s 통과" % rid, ["a.py"], ["C-01"]))
+        git(d, "commit", "-q", "-am", "edit")
+        return d, rid
+
+    def test_commit_after_the_check_keeps_evidence_fresh(self):
+        d, rid = self.checked_after_edit_and_commit()
+        res = self.judge(d)
+        self.assertEqual(res["evidence"]["E-01"]["state"], "fresh")
+        self.assertEqual(res["evidence"]["E-01"]["paths"], ["a.py", "test_a.py"])
+        self.assertEqual(res["contracts"]["C-01"]["needs"], [])
+        self.assertIsNone(stale.brief(d))
+
+    def test_edit_after_the_check_makes_evidence_and_contract_stale(self):
+        d, rid = self.checked_after_edit_and_commit()
+        (d / "a.py").write_text("x = 3\n", encoding="utf-8")
+        res = self.judge(d)
+        self.assertEqual(res["evidence"]["E-01"]["state"], "stale")
+        self.assertEqual(list(res["evidence"]["E-01"]["moved"]), ["a.py"])
+        self.assertEqual(res["contracts"]["C-01"]["needs"], [{"evidence": "E-01", "paths": ["a.py"]}])
+        text = stale.brief(d)
+        self.assertIn("E-01 (%s 기준): a.py 바뀜" % rid, text)
+        self.assertIn("C-01 [열림] Evidence 다시 필요: E-01의 a.py", text)
+        r = subprocess.run([sys.executable, str(REPO / "tracemark" / "hook.py"), "start"], cwd=d, input="{}",
+                           capture_output=True, text=True, encoding="utf-8",
+                           env=dict(os.environ, CLAUDE_PROJECT_DIR=str(d)))
+        out = json.loads(r.stdout)["hookSpecificOutput"]
+        self.assertEqual((out["hookEventName"], out["additionalContext"]), ("SessionStart", text))
+        (d / "a.py").write_text("x = 2\n", encoding="utf-8")
+        self.assertEqual(self.judge(d)["evidence"]["E-01"]["state"], "fresh", "content decides, not mtime")
+
+    def test_test_files_named_by_the_command_count(self):
+        d = self.project()
+        r1 = self.run_cmd(d, "python -m unittest tests.test_b")
+        r2 = self.run_cmd(d, 'python -c "import a" && python ./test_a.py')
+        self.ledger(d, ("E-01", "%s 통과" % r1, ["a.py"], []), ("E-02", "%s 통과" % r2, ["a.py"], []))
+        res = self.judge(d)
+        self.assertEqual(res["evidence"]["E-01"]["paths"], ["a.py", "tests/test_b.py"])
+        self.assertEqual(res["evidence"]["E-02"]["paths"], ["a.py", "test_a.py"], "a.py is not a test file")
+        (d / "tests" / "test_b.py").write_text("import a  # changed\n", encoding="utf-8")
+        res = self.judge(d)
+        self.assertEqual(res["evidence"]["E-01"]["state"], "stale")
+        self.assertEqual(res["evidence"]["E-02"]["state"], "fresh")
+
+    def test_later_fresh_evidence_on_the_same_contract_clears_it(self):
+        d, r1 = self.checked_after_edit_and_commit()
+        (d / "a.py").write_text("x = 3\n", encoding="utf-8")
+        r2 = self.run_cmd(d)
+        self.ledger(d, ("E-01", "%s 통과" % r1, ["a.py"], ["C-01"]), ("E-02", "%s 통과" % r2, ["a.py"], ["C-01"]))
+        res = self.judge(d)
+        self.assertEqual(res["evidence"]["E-01"]["state"], "stale")
+        self.assertEqual(res["evidence"]["E-01"]["superseded_by"], ["E-02"])
+        self.assertEqual(res["contracts"]["C-01"]["needs"], [])
+        self.assertIsNone(stale.brief(d))
+
+    def test_fresh_evidence_on_another_contract_does_not_clear_it(self):
+        d, r1 = self.checked_after_edit_and_commit()
+        (d / "a.py").write_text("x = 3\n", encoding="utf-8")
+        r2 = self.run_cmd(d)
+        self.ledger(d, ("E-01", "%s 통과" % r1, ["a.py"], ["C-01"]), ("E-02", "%s 통과" % r2, ["a.py"], []))
+        res = self.judge(d)
+        self.assertEqual(res["contracts"]["C-01"]["needs"], [{"evidence": "E-01", "paths": ["a.py"]}])
+
+    def test_gone_path_is_stale_and_missing_basis_is_unknown(self):
+        d = self.project()
+        rid = self.run_cmd(d)
+        fail = self.run_cmd(d, "python -m unittest test_a", ok=False)
+        self.ledger(d, ("E-01", "%s 통과" % rid, ["gone.py"], []), ("E-02", "%s 통과" % rid, [], []),
+                    ("E-03", "X-99 통과", ["a.py"], []), ("E-04", "%s 실패" % fail, ["a.py"], []))
+        (d / "gone.py").unlink()
+        res = self.judge(d)
+        self.assertEqual(res["evidence"]["E-01"]["moved"], {"gone.py": {"then": res["evidence"]["E-01"]["moved"]
+                                                                        ["gone.py"]["then"], "now": None}})
+        self.assertIn("gone.py 사라짐", stale.brief(d))
+        self.assertEqual((res["evidence"]["E-02"]["state"], res["evidence"]["E-02"]["reason"]), ("unknown", "files 없음"))
+        self.assertEqual((res["evidence"]["E-03"]["state"], res["evidence"]["E-03"]["reason"]),
+                         ("unknown", "인용한 실행 기록 없음"))
+        self.assertEqual(res["evidence"]["E-04"]["state"], "fresh", "a run cited as failed is still a basis")
+
+    def test_a_fresh_clone_judges_from_the_committed_runs(self):
+        d = self.project()
+        with contextlib.redirect_stdout(io.StringIO()):
+            cli.install(d)
+        (d / "a.py").write_text("x = 2\n", encoding="utf-8")
+        rid = self.run_cmd(d)
+        self.ledger(d, ("E-01", "%s 통과" % rid, ["a.py"], ["C-01"]))
+        git(d, "add", "-A")
+        git(d, "commit", "-q", "-m", "checked")
+        clone = Path(tempfile.mkdtemp(prefix="tm-clone-")) / "c"
+        git(d, "clone", "-q", str(d), str(clone))
+        self.assertFalse((clone / ".tracemark" / "runs.jsonl").exists())
+        self.assertEqual(self.judge(clone)["evidence"]["E-01"]["state"], "fresh")
+        (clone / "a.py").write_text("x = 9\n", encoding="utf-8")
+        self.assertEqual(self.judge(clone)["evidence"]["E-01"]["state"], "stale")
+
+    def test_binder_notes_each_new_stale_state_once(self):
+        d, rid = self.checked_after_edit_and_commit()
+        (d / ".ledger" / "lib.py").write_text(FAKE_LEDGER_LIB, encoding="utf-8")
+
+        def prompt(p):
+            (d / ".ledger" / "prompt").write_text(p, encoding="utf-8")
+            return binder.bind({"session_id": "s", "prompt": p}, d, wait=2)
+
+        def stale_notes():
+            return [(k, n["text"]) for k, e in common.ledger_entries(d).items() for n in e["notes"]
+                    if n["text"].startswith(cli.STALE_NOTES)]
+
+        self.assertIn("E-01 : 인용한 실행 기록과 맞음", prompt("p1")[1])
+        (d / "a.py").write_text("x = 3\n", encoding="utf-8")
+        text = prompt("p2")[1]
+        self.assertIn("Stale 새로 생김", text)
+        self.assertEqual([k for k, _ in stale_notes()], ["C-01", "E-01"])
+        self.assertIsNone(prompt("p3")[1], "the same stale state is not noted twice")
+        (d / "a.py").write_text("x = 4\n", encoding="utf-8")
+        self.assertIsNone(prompt("p4")[1], "editing an already stale path again adds nothing")
+        (d / "test_a.py").write_text("import a  # changed\n", encoding="utf-8")
+        prompt("p5")
+        self.assertEqual([k for k, _ in stale_notes()], ["C-01", "C-01", "E-01", "E-01"])
+        self.assertIn("a.py 바뀜, test_a.py 바뀜", stale_notes()[-1][1])
+        st = json.loads((d / ".tracemark" / "state" / "checked.json").read_text(encoding="utf-8"))
+        self.assertEqual(sorted(st["stale"]), ["C-01", "E-01"])
 
 
 if __name__ == "__main__":

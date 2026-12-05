@@ -6,6 +6,8 @@ Two checks (first milestone):
   2. exit code: what the text says about each cited run must match the run. A citation claims a pass unless
      the words next to it say it failed ("실패", "fail"; "실패 없이", "실패 0건" still claim a pass). A pass
      claim on a run that did not pass, or a failure claim on a run that passed, gets a "불일치" note.
+The same pass asks the Stale Propagator (stale.py) what is stale now and notes each Evidence or Contract whose
+stale paths are new since its last note.
 Notes go through the ledger's adapter path (POST /api/rounds/<R>/commit with author "adapter",
 via "tracemark", at most 20 commands per commit) into the round this prompt opens. The ledger's own
 UserPromptSubmit hook opens that round in parallel, so the binder waits for it.
@@ -137,13 +139,14 @@ def bind(data, root=None, wait=20.0):
     except lib.LedgerError as err:
         common.log(root, "binder: ledger unreachable: %s" % err)
         return {}, "[Tracemark] Ledger 서버에 닿지 않아 Evidence 대조를 다음 프롬프트로 미룸"
+    from . import stale
     with common.Lock(root, "binder.lock", wait=wait + 20):
         st = load_checked(root)
+        st.setdefault("stale", {})
         todo = [e for e in entries if e.get("kind") == "evidence"
                 and st["evidence"].get(e["id"], {}).get("digest") != digest(e)]
-        if not todo:
-            return {}, None
-        runs = {r["id"]: r for r in common.runs(root) if r.get("id")}
+        by_id = {e["id"]: e for e in entries}
+        runs = {r["id"]: r for r in common.all_runs(root)}
         notes, before = {}, set()
         for e in todo:
             n = judge(e, runs)
@@ -151,16 +154,30 @@ def bind(data, root=None, wait=20.0):
                 before.add(e["id"])
             elif n:
                 notes[e["id"]] = n
+        res = stale.evaluate(root, by_id, list(runs.values()))
+        stale_notes = {}
+        for k, s in stale.signatures(res).items():
+            if st["stale"].get(k) == s:
+                continue
+            text = stale.note_text(k, res)
+            if already_noted(by_id[k], text):
+                st["stale"][k] = s
+            else:
+                stale_notes[k] = (s, text)
+        if not todo and not stale_notes:
+            save_checked(root, st)
+            return {}, None
+        pairs = list(notes.items()) + [(k, text) for k, (_, text) in stale_notes.items()]
         sent = []
-        if notes:
+        if pairs:
             sid = data.get("session_id") or ""
             rid = wait_round(lib, cfg, sid, data.get("prompt"), set(st["rounds"]), wait)
             if rid is None:
                 common.log(root, "binder: no round for session %s" % sid)
+                save_checked(root, st)
                 return {}, "[Tracemark] Ledger 라운드를 찾지 못해 Evidence 대조 결과를 남기지 못함 (다음 프롬프트에 다시 봄)"
-            items = list(notes.items())
-            for i in range(0, len(items), MAX_COMMANDS):
-                cmds = [{"op": "note", "id": eid, "text": text} for eid, text in items[i:i + MAX_COMMANDS]]
+            for i in range(0, len(pairs), MAX_COMMANDS):
+                cmds = [{"op": "note", "id": eid, "text": text} for eid, text in pairs[i:i + MAX_COMMANDS]]
                 sub = "tracemark-" + hashlib.sha256(json.dumps([sid, rid, cmds], ensure_ascii=False).encode()).hexdigest()[:16]
                 try:
                     call(lib, cfg, "POST", "/api/rounds/%s/commit" % rid,
@@ -169,22 +186,30 @@ def bind(data, root=None, wait=20.0):
                 except lib.LedgerError as err:
                     common.log(root, "binder: commit failed: %s" % err)
                     break
-                sent += [eid for eid, _ in items[i:i + MAX_COMMANDS]]
+                sent += pairs[i:i + MAX_COMMANDS]
             if sent:
                 st["rounds"].append(rid)
+        sent_ev = [eid for eid, text in sent if notes.get(eid) == text]
+        sent_stale = [eid for eid, text in sent if eid in stale_notes and stale_notes[eid][1] == text]
+        for k in sent_stale:
+            st["stale"][k] = stale_notes[k][0]
         for e in todo:
-            if e["id"] in notes and e["id"] not in sent:
+            if e["id"] in notes and e["id"] not in sent_ev:
                 continue
             st["evidence"][e["id"]] = {"digest": digest(e), "result": "note" if e["id"] in notes or e["id"] in before else "ok"}
         save_checked(root, st)
     lines = []
-    if sent:
+    if sent_ev:
         lines.append("[Tracemark] Evidence 대조 결과 (Ledger에 note로 남김):")
-        lines += ["- %s %s" % (eid, notes[eid].replace("[Tracemark] ", "")) for eid in sent]
+        lines += ["- %s %s" % (eid, notes[eid].replace("[Tracemark] ", "")) for eid in sent_ev]
         lines.append("근거 없는 Evidence는 시험을 다시 돌려 그 X-ID를 인용한 Evidence로 새로 남김")
-    if len(sent) < len(notes):
-        lines.append("[Tracemark] 대조 결과 %d건을 Ledger에 남기지 못함 (다음 프롬프트에 다시 보냄)" % (len(notes) - len(sent)))
+    if sent_stale:
+        lines.append("[Tracemark] Stale 새로 생김 (Ledger에 note로 남김):")
+        lines += ["- %s %s" % (k, stale_notes[k][1].replace("[Tracemark] ", "")) for k in sent_stale]
+        lines.append("바뀐 파일의 시험을 다시 돌려 새 X-ID를 인용하고 그 Contract를 links에 둔 Evidence를 남김")
+    if len(sent) < len(pairs):
+        lines.append("[Tracemark] 대조 결과 %d건을 Ledger에 남기지 못함 (다음 프롬프트에 다시 보냄)" % (len(pairs) - len(sent)))
     ok = [e["id"] for e in todo if e["id"] not in notes and e["id"] not in before]
     if ok:
         lines.append("[Tracemark] Evidence %s : 인용한 실행 기록과 맞음" % ", ".join(ok))
-    return {k: notes[k] for k in sent}, "\n".join(lines) or None
+    return {k: notes[k] for k in sent_ev}, "\n".join(lines) or None

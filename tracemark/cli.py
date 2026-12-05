@@ -3,6 +3,7 @@
 python -m tracemark install <project>            add the Tracemark hooks to <project>/.claude/settings.json and
                                                  the Commit Binder's git hooks to <project>/.githooks
 python -m tracemark runs <project>               list runs.jsonl
+python -m tracemark stale <project> [--json OUT] the Stale Propagator's judgement of every Evidence and Contract
 python -m tracemark audit-runs <project> [--transcript F ...] [--expect-transcripts N] [--json OUT]
         milestone check 1: every Bash/PowerShell tool_use in the Claude Code transcripts of <project>
         (calls rejected or interrupted before they ran are left out) has a run record with the same
@@ -13,7 +14,8 @@ python -m tracemark check-ledger <project> --zip <simple_ledger.zip> [--json OUT
         kinds in config.json equal config.default.json, every ledger event Tracemark caused came through the
         adapter path (commit events: author adapter, via tracemark; the notes they carry: via tracemark,
         client tracemark; every note that starts with [Tracemark] is one of them), and the Evidence the binder
-        judged as needing a note (.tracemark/state/checked.json) are exactly the ones that got one
+        judged as needing a note (.tracemark/state/checked.json) are exactly the ones that got one, and so
+        are the entries the Stale Propagator noted
 """
 import argparse
 import hashlib
@@ -24,7 +26,7 @@ import sys
 import zipfile
 from pathlib import Path
 
-from . import commit, common
+from . import commit, common, stale
 
 HOOK = (Path(__file__).resolve().parent / "hook.py").as_posix()
 GITHOOK = (Path(__file__).resolve().parent / "githook.py").as_posix()
@@ -38,7 +40,7 @@ def install(project):
     cfg = json.loads(settings.read_text(encoding="utf-8")) if settings.exists() else {}
     hooks = cfg.setdefault("hooks", {})
     wanted = {"PostToolUse": ("Bash|PowerShell", "post"), "PostToolUseFailure": ("Bash|PowerShell", "fail"),
-              "UserPromptSubmit": (None, "prompt")}
+              "UserPromptSubmit": (None, "prompt"), "SessionStart": ("startup|resume|clear|compact", "start")}
     for event, (matcher, arg) in wanted.items():
         groups = [g for g in hooks.get(event, []) if not any(OURS in h.get("command", "") for h in g.get("hooks", []))]
         group = {"hooks": [{"type": "command", "command": '"%s" "%s" %s' % (PYTHON, HOOK, arg), "timeout": 40}]}
@@ -155,6 +157,9 @@ def sha(data):
     return hashlib.sha256(data).hexdigest()
 
 
+STALE_NOTES = ("[Tracemark] Stale:", "[Tracemark] Evidence 다시 필요:")
+
+
 def check_ledger(project, zip_path):
     project = Path(project).resolve()
     led = project / ".ledger"
@@ -198,18 +203,22 @@ def check_ledger(project, zip_path):
     bad += [e["seq"] for e in other]
     receipt_notes = sum(1 for c in commits for r in c.get("receipt", []) if r.get("op") == "note")
     try:
-        checked = json.loads((project / common.DIR / "state" / "checked.json").read_text(encoding="utf-8"))["evidence"]
+        state = json.loads((project / common.DIR / "state" / "checked.json").read_text(encoding="utf-8"))
+        checked, stale_state = state["evidence"], state.get("stale", {})
     except (OSError, ValueError, KeyError):
-        checked = {}
+        checked, stale_state = {}, {}
     judged_note = sorted(k for k, v in checked.items() if v.get("result") == "note")
-    noted = sorted({e["id"] for e in notes})
+    is_stale = lambda e: str(e.get("text", "")).startswith(STALE_NOTES)
+    noted = sorted({e["id"] for e in notes if not is_stale(e)})
+    stale_noted = sorted({e["id"] for e in notes if is_stale(e)})
     conditions = {"zip_identical": not diffs, "no_extra_ledger_files": not extra, "kinds_unchanged": kinds_same,
                   "events_through_adapter": not bad, "receipts_match_notes": receipt_notes == len(notes),
-                  "notes_match_binder": judged_note == noted}
+                  "notes_match_binder": judged_note == noted,
+                  "stale_notes_match": sorted(stale_state) == stale_noted}
     return {"project": str(project), "zip_files_identical": same, "zip_diffs": diffs, "extra_ledger_files": extra,
             "kinds_unchanged": kinds_same, "tracemark_events": len(marked), "commit_events": len(commits),
             "note_events": len(notes), "receipt_notes": receipt_notes, "binder_checked": len(checked),
-            "binder_noted": judged_note,
+            "binder_noted": judged_note, "stale_noted": stale_noted,
             "commit_authors": sorted({e.get("author") for e in commits}),
             "note_authors": sorted({e.get("author") for e in notes}),
             "bad_events": bad, "conditions": conditions, "pass": all(conditions.values())}
@@ -223,6 +232,9 @@ def main(argv=None):
     p.add_argument("project")
     p = sub.add_parser("runs")
     p.add_argument("project")
+    p = sub.add_parser("stale")
+    p.add_argument("project")
+    p.add_argument("--json")
     p = sub.add_parser("audit-runs")
     p.add_argument("project")
     p.add_argument("--transcript", action="append")
@@ -239,6 +251,21 @@ def main(argv=None):
     if a.cmd == "runs":
         for r in common.runs(Path(a.project).resolve()):
             print("%s %-10s exit=%-4s %s" % (r["id"], r["status"], r["exit_code"], r["command"][:90]))
+        return 0
+    if a.cmd == "stale":
+        root = Path(a.project).resolve()
+        entries, runs = stale.load(root)
+        res = stale.evaluate(root, entries, runs)
+        if a.json:
+            Path(a.json).parent.mkdir(parents=True, exist_ok=True)
+            Path(a.json).write_text(json.dumps(res, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+        for k, v in res["evidence"].items():
+            detail = stale.describe_moved(v["moved"]) if v["state"] == "stale" else v.get("reason", "")
+            sup = " (다음 Evidence가 대신함: %s)" % ", ".join(v["superseded_by"]) if v.get("superseded_by") else ""
+            print("%s %-7s %-5s %s%s" % (k, v["state"], v.get("run") or "-", detail, sup))
+        for k, c in res["contracts"].items():
+            need = "; ".join("%s의 %s" % (n["evidence"], ", ".join(n["paths"])) for n in c["needs"])
+            print("%s %-7s %s %s" % (k, "stale" if c["needs"] else "ok", c["status"] or "-", need))
         return 0
     if a.cmd == "audit-runs":
         res = audit_runs(a.project, a.transcript, a.expect_transcripts)
