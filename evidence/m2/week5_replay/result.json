@@ -1,0 +1,92 @@
+{
+ "time": "2026-12-05T21:32:03+09:00",
+ "project": "replay-20261205-213155",
+ "tracemark_commit": "42842499e621f554c5b70cb89f79a541d113e310",
+ "runs": {
+  "test": [
+   "X-01",
+   "X-03"
+  ],
+  "other": "X-02"
+ },
+ "rounds": {
+  "E-01": "R-01",
+  "E-02": "R-01",
+  "E-03": "R-02",
+  "E-04": "R-02",
+  "E-05": "R-02"
+ },
+ "steps": [
+  {
+   "step": "라운드 1: C-01 등록(Done when `python -m unittest test_tank` 통과), X-01 통과, E-01과 E-02가 함께 X-01 인용"
+  },
+  {
+   "step": "프롬프트 2: 대조",
+   "context": "[Tracemark] Evidence E-01, E-02 : 인용한 실행 기록과 맞음"
+  },
+  {
+   "step": "라운드 2: E-03이 X-01를 다시 인용, `python --version`(X-02)를 인용한 E-04, X-03 통과를 인용한 E-05"
+  },
+  {
+   "step": "프롬프트 3: 대조",
+   "context": "[Tracemark] Evidence 대조 결과 (Ledger에 note로 남김):\n- E-03 재사용: X-01는 E-01가 이미 통과 근거로 인용함\n- E-04 등록 시험 명령 아님: 통과로 인용한 X-02(`python --version`)가 C-01 `python -m unittest test_tank`의 Done when 명령을 돌리지 않음\n근거 없는 Evidence는 Contract의 Done when 시험을 다시 돌려 새 X-ID를 인용한 Evidence로 새로 남김\n[Tracemark] Evidence E-05 : 인용한 실행 기록과 맞음"
+  }
+ ],
+ "notes": {
+  "R-01": [],
+  "C-01": [],
+  "E-01": [],
+  "E-02": [],
+  "R-02": [],
+  "E-03": [
+   "[Tracemark] 재사용: X-01는 E-01가 이미 통과 근거로 인용함"
+  ],
+  "E-04": [
+   "[Tracemark] 등록 시험 명령 아님: 통과로 인용한 X-02(`python --version`)가 C-01 `python -m unittest test_tank`의 Done when 명령을 돌리지 않음"
+  ],
+  "E-05": [],
+  "R-03": []
+ },
+ "checks": {
+  "entries_carry_their_round": true,
+  "same_round_may_share_a_run": true,
+  "reuse_noted": true,
+  "unregistered_command_noted": true,
+  "registered_command_backed": true,
+  "ledger_check": true
+ },
+ "check4": {
+  "zip_files_identical": 14,
+  "zip_diffs": [],
+  "extra_ledger_files": [],
+  "kinds_unchanged": true,
+  "tracemark_events": 3,
+  "commit_events": 1,
+  "note_events": 2,
+  "receipt_notes": 2,
+  "binder_checked": 5,
+  "binder_noted": [
+   "E-03",
+   "E-04"
+  ],
+  "stale_noted": [],
+  "commit_authors": [
+   "adapter"
+  ],
+  "note_authors": [
+   "agent"
+  ],
+  "bad_events": [],
+  "conditions": {
+   "zip_identical": true,
+   "no_extra_ledger_files": true,
+   "kinds_unchanged": true,
+   "events_through_adapter": true,
+   "receipts_match_notes": true,
+   "notes_match_binder": true,
+   "stale_notes_match": true
+  },
+  "pass": true
+ },
+ "pass": true
+}

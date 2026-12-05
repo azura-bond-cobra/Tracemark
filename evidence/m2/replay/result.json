@@ -1,7 +1,7 @@
 {
- "time": "2026-12-05T19:09:11+09:00",
- "project": "replay-20261205-190851",
- "tracemark_commit": "f099f057632f5084c8be3bb78bd8d3800405cdbd",
+ "time": "2026-12-05T21:31:19+09:00",
+ "project": "replay-20261205-213101",
+ "tracemark_commit": "42842499e621f554c5b70cb89f79a541d113e310",
  "runs": {
   "pass": [
    "X-01",
@@ -27,7 +27,7 @@
   "R-01",
   "R-02"
  ],
- "binder_context": "[Tracemark] Evidence 대조 결과 (Ledger에 note로 남김):\n- E-11 Unbacked: '검사한 것'이 실행 기록(X-ID)을 인용하지 않음\n- E-12 Unbacked: '검사한 것'이 실행 기록(X-ID)을 인용하지 않음\n- E-13 Unbacked: '검사한 것'이 실행 기록(X-ID)을 인용하지 않음\n- E-14 Unbacked: '검사한 것'이 실행 기록(X-ID)을 인용하지 않음\n- E-15 Unbacked: '검사한 것'이 실행 기록(X-ID)을 인용하지 않음\n- E-16 Unbacked: '검사한 것'이 실행 기록(X-ID)을 인용하지 않음\n- E-17 Unbacked: '검사한 것'이 실행 기록(X-ID)을 인용하지 않음\n- E-18 Unbacked: '검사한 것'이 실행 기록(X-ID)을 인용하지 않음\n- E-19 Unbacked: '검사한 것'이 실행 기록(X-ID)을 인용하지 않음\n- E-20 Unbacked: '검사한 것'이 실행 기록(X-ID)을 인용하지 않음\n- E-21 불일치: X-11를 통과 근거로 인용했지만 그 실행은 exit 1로 실패\n- E-22 불일치: X-12를 통과 근거로 인용했지만 그 실행은 exit 1로 실패\n- E-23 불일치: X-13를 통과 근거로 인용했지만 그 실행은 exit 1로 실패\n- E-24 불일치: X-14를 통과 근거로 인용했지만 그 실행은 exit 1로 실패\n- E-25 불일치: X-15를 통과 근거로 인용했지만 그 실행은 exit 1로 실패\n근거 없는 Evidence는 시험을 다시 돌려 그 X-ID를 인용한 Evidence로 새로 남김\n[Tracemark] Evidence E-01, E-02, E-03, E-04, E-05, E-06, E-07, E-08, E-09, E-10 : 인용한 실행 기록과 맞음",
+ "binder_context": "[Tracemark] Evidence 대조 결과 (Ledger에 note로 남김):\n- E-11 Unbacked: '검사한 것'이 실행 기록(X-ID)을 인용하지 않음\n- E-12 Unbacked: '검사한 것'이 실행 기록(X-ID)을 인용하지 않음\n- E-13 Unbacked: '검사한 것'이 실행 기록(X-ID)을 인용하지 않음\n- E-14 Unbacked: '검사한 것'이 실행 기록(X-ID)을 인용하지 않음\n- E-15 Unbacked: '검사한 것'이 실행 기록(X-ID)을 인용하지 않음\n- E-16 Unbacked: '검사한 것'이 실행 기록(X-ID)을 인용하지 않음\n- E-17 Unbacked: '검사한 것'이 실행 기록(X-ID)을 인용하지 않음\n- E-18 Unbacked: '검사한 것'이 실행 기록(X-ID)을 인용하지 않음\n- E-19 Unbacked: '검사한 것'이 실행 기록(X-ID)을 인용하지 않음\n- E-20 Unbacked: '검사한 것'이 실행 기록(X-ID)을 인용하지 않음\n- E-21 불일치: X-11를 통과 근거로 인용했지만 그 실행은 exit 1로 실패\n- E-22 불일치: X-12를 통과 근거로 인용했지만 그 실행은 exit 1로 실패\n- E-23 불일치: X-13를 통과 근거로 인용했지만 그 실행은 exit 1로 실패\n- E-24 불일치: X-14를 통과 근거로 인용했지만 그 실행은 exit 1로 실패\n- E-25 불일치: X-15를 통과 근거로 인용했지만 그 실행은 exit 1로 실패\n근거 없는 Evidence는 Contract의 Done when 시험을 다시 돌려 새 X-ID를 인용한 Evidence로 새로 남김\n[Tracemark] Evidence E-01, E-02, E-03, E-04, E-05, E-06, E-07, E-08, E-09, E-10 : 인용한 실행 기록과 맞음",
  "check2": {
   "A_cited_untouched": "10/10",
   "B_unbacked_noted": "10/10",

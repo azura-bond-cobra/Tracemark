@@ -1,7 +1,7 @@
 {
- "time": "2026-12-05T19:08:51+09:00",
- "project": "replay-20261205-190839",
- "tracemark_commit": "f099f057632f5084c8be3bb78bd8d3800405cdbd",
+ "time": "2026-12-05T21:31:32+09:00",
+ "project": "replay-20261205-213119",
+ "tracemark_commit": "42842499e621f554c5b70cb89f79a541d113e310",
  "steps": [
   {
    "step": "라운드 1: tank.py 고침, X-01 통과, 커밋, C-01과 E-01 기록",

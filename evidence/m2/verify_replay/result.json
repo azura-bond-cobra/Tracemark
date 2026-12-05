@@ -1,14 +1,14 @@
 {
- "time": "2026-12-05T19:08:39+09:00",
- "project": "replay-20261205-190822",
- "tracemark_commit": "f099f057632f5084c8be3bb78bd8d3800405cdbd",
+ "time": "2026-12-05T21:31:54+09:00",
+ "project": "replay-20261205-213133",
+ "tracemark_commit": "42842499e621f554c5b70cb89f79a541d113e310",
  "steps": [
   {
    "step": 1,
    "what": "tank.py를 고치고 X-01 통과, 커밋, E-01 기록을 커밋",
    "expect": "통과",
    "exit": 0,
-   "report": "tracemark verify 40e0579d9256 (base 784ec55cdb91): 커밋 3개, 바뀐 파일 1개, Evidence 1건, 실행 기록 1건\n통과  tank.py: E-01\n건너뜀  Ledger, Tracemark, Hook 설정 폴더의 파일 23개\n건너뜀  .gitignore\n결과: 통과",
+   "report": "tracemark verify d2e76ce714c9 (base 3882055c72fe): 커밋 3개, 바뀐 파일 1개, Evidence 1건, 실행 기록 1건\n통과  tank.py: E-01\n건너뜀  Ledger, Tracemark, Hook 설정 폴더의 파일 23개\n건너뜀  .gitignore\n결과: 통과",
    "ok": true
   },
   {
@@ -16,7 +16,7 @@
    "what": "시험 없이 tank.py를 다시 고쳐 커밋",
    "expect": "실패",
    "exit": 1,
-   "report": "tracemark verify c76267647cce (base 784ec55cdb91): 커밋 4개, 바뀐 파일 1개, Evidence 1건, 실행 기록 1건\n실패  tank.py: E-01 Stale (tank.py 바뀜)\n건너뜀  Ledger, Tracemark, Hook 설정 폴더의 파일 23개\n건너뜀  .gitignore\n결과: 실패",
+   "report": "tracemark verify 3c29956fd2ae (base 3882055c72fe): 커밋 4개, 바뀐 파일 1개, Evidence 1건, 실행 기록 1건\n실패  tank.py: E-01 Stale (tank.py 바뀜)\n건너뜀  Ledger, Tracemark, Hook 설정 폴더의 파일 23개\n건너뜀  .gitignore\n결과: 실패",
    "ok": true
   },
   {
@@ -24,7 +24,7 @@
    "what": "X-02 통과를 인용한 E-02 기록을 커밋",
    "expect": "통과",
    "exit": 0,
-   "report": "tracemark verify 38ca3bdf9ed2 (base 784ec55cdb91): 커밋 5개, 바뀐 파일 1개, Evidence 2건, 실행 기록 2건\n통과  tank.py: E-02\n건너뜀  Ledger, Tracemark, Hook 설정 폴더의 파일 23개\n건너뜀  .gitignore\n결과: 통과",
+   "report": "tracemark verify bcf88a1833e3 (base 3882055c72fe): 커밋 5개, 바뀐 파일 1개, Evidence 2건, 실행 기록 2건\n통과  tank.py: E-02\n건너뜀  Ledger, Tracemark, Hook 설정 폴더의 파일 23개\n건너뜀  .gitignore\n결과: 통과",
    "ok": true
   },
   {
@@ -32,10 +32,10 @@
    "what": "`git commit --no-verify`로 메모(NOTES.md, 검사 대상 아님)를 커밋",
    "expect": "실패",
    "exit": 1,
-   "report": "tracemark verify 0a19a003075f (base 784ec55cdb91): 커밋 6개, 바뀐 파일 1개, Evidence 2건, 실행 기록 2건\n실패  trailer 없음: 0a19a003075f note without hooks\n통과  tank.py: E-02\n건너뜀  Ledger, Tracemark, Hook 설정 폴더의 파일 23개\n건너뜀  .gitignore, NOTES.md\n결과: 실패",
+   "report": "tracemark verify 376d6331bb0b (base 3882055c72fe): 커밋 6개, 바뀐 파일 1개, Evidence 2건, 실행 기록 2건\n실패  trailer 없음: 376d6331bb0b note without hooks\n통과  tank.py: E-02\n건너뜀  Ledger, Tracemark, Hook 설정 폴더의 파일 23개\n건너뜀  .gitignore, NOTES.md\n결과: 실패",
    "ok": true
   }
  ],
- "git_log": "784ec55 3-tank step and test\n\nc4111f9 simple ledger and Tracemark\nLedger-Refs: none\n\nbf86c57 smaller step\nLedger-Refs: none\n\n40e0579 ledger: C-01, E-01\nLedger-Refs: none\n\nc762676 smaller k\nLedger-Refs: C-01, E-01\n\n38ca3bd ledger: E-02\nLedger-Refs: none\n\n0a19a00 note without hooks\n\n",
+ "git_log": "3882055 3-tank step and test\n\nd652cc5 simple ledger and Tracemark\nLedger-Refs: none\n\n73422ca smaller step\nLedger-Refs: none\n\nd2e76ce ledger: C-01, E-01\nLedger-Refs: none\n\n3c29956 smaller k\nLedger-Refs: C-01, E-01\n\nbcf88a1 ledger: E-02\nLedger-Refs: none\n\n376d633 note without hooks\n\n",
  "pass": true
 }
