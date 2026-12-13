@@ -1,0 +1,11 @@
+{
+ "C-01": [
+  "[Tracemark] Evidence 다시 필요: E-01의 tank.py가 그 실행 뒤에 바뀜"
+ ],
+ "E-01": [
+  "[Tracemark] Stale: 기준 실행 X-02 뒤로 내용이 바뀜 (tank.py 바뀜)"
+ ],
+ "E-02": [
+  "[Tracemark] Unbacked: '검사한 것'이 실행 기록(X-ID)을 인용하지 않음"
+ ]
+}

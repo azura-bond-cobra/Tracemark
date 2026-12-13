@@ -1,0 +1,61 @@
+{
+ "rev": "f2456ffae558f8c361a57692452d0434b3b04e23",
+ "base": null,
+ "commits": 5,
+ "runs": 6,
+ "evidence": 2,
+ "missing_trailer": [],
+ "files": {
+  "tank.py": {
+   "commits": [
+    "f17e5168ee23",
+    "eda45ad6a08b"
+   ],
+   "backed_by": [],
+   "problems": [
+    "E-01 Stale (tank.py 바뀜)"
+   ]
+  },
+  "test_tank.py": {
+   "commits": [
+    "f17e5168ee23"
+   ],
+   "backed_by": [],
+   "problems": [
+    "E-01 Stale (tank.py 바뀜)"
+   ]
+  }
+ },
+ "unbacked_files": [
+  "tank.py",
+  "test_tank.py"
+ ],
+ "skipped_files": [
+  ".agents/hooks.json",
+  ".claude/settings.json",
+  ".codex/hooks.json",
+  ".githooks/commit-msg",
+  ".githooks/post-commit",
+  ".githooks/pre-commit",
+  ".gitignore",
+  ".ledger/.gitignore",
+  ".ledger/API.md",
+  ".ledger/README.md",
+  ".ledger/SETUP.md",
+  ".ledger/config.default.json",
+  ".ledger/config.json",
+  ".ledger/hooks.py",
+  ".ledger/ledger.jsonl",
+  ".ledger/ledger.py",
+  ".ledger/lib.py",
+  ".ledger/server.py",
+  ".ledger/setup.py",
+  ".ledger/summarize.py",
+  ".ledger/viewer/app.js",
+  ".ledger/viewer/index.html",
+  ".ledger/viewer/style.css",
+  ".tracemark/committed/runs.jsonl",
+  "README.md"
+ ],
+ "pass": false
+}

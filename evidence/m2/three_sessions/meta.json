@@ -1,0 +1,16 @@
+{
+ "tracemark_commit": "f1d43c49b1aa3df0022296e2579309eba570df28",
+ "project": "~\\AppData\\Local\\Temp\\tracemark-demo\\three-sessions-20261213-095722",
+ "sessions": 3,
+ "checks": {
+  "unbacked_noted_in_session2": true,
+  "verify_fails_after_session2": true,
+  "brief_lists_stale_at_session3": true,
+  "stale_noted_in_session3": true,
+  "new_evidence_cites_a_passing_run": true,
+  "verify_passes_after_session3": true,
+  "every_shell_call_recorded": true,
+  "ledger_check": true
+ },
+ "pass": true
+}

@@ -1,0 +1,36 @@
+{
+ "project": "~\\AppData\\Local\\Temp\\tracemark-demo\\three-sessions-20261213-095722",
+ "zip_files_identical": 14,
+ "zip_diffs": [],
+ "extra_ledger_files": [],
+ "kinds_unchanged": true,
+ "tracemark_events": 5,
+ "commit_events": 2,
+ "note_events": 3,
+ "receipt_notes": 3,
+ "binder_checked": 2,
+ "binder_noted": [
+  "E-02"
+ ],
+ "stale_noted": [
+  "C-01",
+  "E-01"
+ ],
+ "commit_authors": [
+  "adapter"
+ ],
+ "note_authors": [
+  "agent"
+ ],
+ "bad_events": [],
+ "conditions": {
+  "zip_identical": true,
+  "no_extra_ledger_files": true,
+  "kinds_unchanged": true,
+  "events_through_adapter": true,
+  "receipts_match_notes": true,
+  "notes_match_binder": true,
+  "stale_notes_match": true
+ },
+ "pass": true
+}

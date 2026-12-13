@@ -117,7 +117,7 @@ python replay/stale_replay.py --out work/try/stale
 python -m unittest discover tests
 ```
 
-출력 폴더의 `result.md`에 단계별 결과가 있다. 재생이 만든 프로젝트(`work/replay-…`)에서 `python .ledger/ledger.py up`으로 서버를 띄우면 뷰어에서 note를 볼 수 있다.
+출력 폴더의 `result.md`에 단계별 결과가 있다. 실제 Claude Code 세션 셋으로 같은 흐름을 보인 기록은 `evidence/m2/three_sessions/result.md`에 있다. 재생이 만든 프로젝트(`work/replay-…`)에서 `python .ledger/ledger.py up`으로 서버를 띄우면 뷰어에서 note를 볼 수 있다.
 
 ### CI
 
@@ -140,6 +140,7 @@ python replay/stale_replay.py [--out D]                   Stale 전파 재생 (�
 python replay/verify_replay.py [--out D]                  verify 실패와 통과 재생 (기본 출력은 evidence/m2/verify_replay)
 python replay/week5_replay.py [--out D]                   실행 ID 재사용과 등록 시험 명령 재생 (기본 출력은 evidence/m2/week5_replay)
 python scenario/run_sessions.py                           3-tank를 Claude Code 세션 넷으로 만드는 시나리오 (기준 1, 4, Claude Code 로그인 필요)
+python scenario/three_sessions.py                         세 세션 시연: Unbacked, Stale, verify 실패와 통과 (Claude Code 로그인 필요, 기본 출력은 evidence/m2/three_sessions)
 python scenario/stop_probe.py [--out F]                  Commit Binder가 Ledger Stop Hook의 비교값을 새로 바꾸지 않는지
 python -m unittest discover tests                         단위 시험
 ```
@@ -167,7 +168,7 @@ python -m unittest discover tests                         단위 시험
 | --- | --- |
 | `docs/claude-settings.example.json` | Tracemark를 붙인 프로젝트의 `.claude/settings.json` 예. simple ledger의 Hook 셋(SessionStart, UserPromptSubmit, Stop)과 Tracemark의 Hook 넷. `<Python>`과 `<Tracemark>`는 `tracemark install`이 그 PC의 절대 경로로 채운다 |
 | `<프로젝트>/.githooks/` | Commit Binder의 git Hook 셋. `tracemark install`이 쓴다. 내용은 `tracemark/commit.py`의 `HOOK_SCRIPT` |
-| `scenario/run_sessions.py` | 시연 에이전트에게 준 프롬프트 넷. 시연 프로젝트는 이 저장소의 `CLAUDE.md`가 닿지 않도록 시스템 임시 폴더에 만든다. 사용자 전역 지시는 시연 세션에도 들어간다 |
+| `scenario/run_sessions.py`, `scenario/three_sessions.py` | 시연 에이전트에게 준 프롬프트(넷, 셋). 시연 프로젝트는 이 저장소의 `CLAUDE.md`가 닿지 않도록 시스템 임시 폴더에 만든다. 사용자 전역 지시는 시연 세션에도 들어간다 |
 
 이 프로젝트는 MCP 서버와 Skill을 설정하지 않는다. 개발 중에는 Claude Code 데스크톱 앱의 내장 브라우저로 README 이미지의 뷰어 화면을 확인했다. API Key는 쓰지 않는다. 라운드 요약과 시연 세션은 설치된 Claude Code CLI의 로그인을 쓴다.
 
@@ -177,7 +178,7 @@ python -m unittest discover tests                         단위 시험
 | --- | --- |
 | `tracemark/` | `recorder.py`(Run Recorder), `binder.py`(Evidence Binder), `stale.py`(Stale Propagator), `commit.py`(Commit Binder), `verify.py`(`tracemark verify`), `hook.py`(Claude Code Hook 진입점), `githook.py`(git Hook 진입점), `cli.py`(명령), `common.py`(경로, 잠금, 비밀 가림, git, 원장 읽기) |
 | `replay/` | Evidence 제출 25건 재생, Stale 전파 재생, verify 재생, 실행 ID 재사용과 등록 시험 명령 재생 |
-| `scenario/` | 3-tank 시연 세션, Stop Hook 시험 |
+| `scenario/` | 3-tank 시연 세션(첫 마일스톤의 넷, 세 세션 시연), Stop Hook 시험 |
 | `tests/` | 단위 시험 |
 | `evidence/m1/` | 첫 마일스톤 점검의 출력 |
 | `evidence/m2/` | 두 번째 마일스톤 점검의 출력 |

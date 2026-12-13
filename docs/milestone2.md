@@ -134,7 +134,24 @@ Decision으로의 전파는 하지 않는다(계획의 줄이는 순서 1). Stal
 | verify에서 재사용과 등록 명령 아닌 Evidence는 파일을 받치지 못함 | `test_reused_and_unregistered_runs_do_not_back_a_file` | 통과 |
 | simple ledger가 붙은 실제 프로젝트 | `replay/week5_replay.py`: 실제 서버, 실제로 돌린 명령, Evidence Binder의 UserPromptSubmit Hook. 라운드 1의 E-01과 E-02가 함께 인용한 X-01은 그대로, 라운드 2에서 X-01을 다시 인용한 E-03은 재사용, `python --version`을 인용한 E-04는 등록 시험 명령 아님, 시험을 다시 돌린 E-05는 그대로. 실제 서버의 Evidence에 `round`가 있음도 확인 | 통과, `evidence/m2/week5_replay/` |
 
-## 6. 남은 것
+## 6. 세 세션 시연 (6주 차 최소 시연)
+
+`scenario/three_sessions.py`. 계획이 끝까지 지킬 것으로 둔 최소 시연이다: Claude Code 하나로 3-tank를 세 세션(하루에 하나, 세션마다 새 대화)에 걸쳐 만들며 Unbacked, Stale, verify 실패와 통과를 보인다. 시연 프로젝트는 이 저장소의 `CLAUDE.md`가 닿지 않도록 시스템 임시 폴더에 만들고, 세션은 `claude -p`로 연다. 에이전트는 Evidence를 답 끝에(자기 커밋 뒤에) 남기므로, 세션마다 스크립트가 원장을 커밋한 뒤 `python -m tracemark verify`를 돌린다.
+
+| 세션 | 프롬프트 | Tracemark가 한 일 |
+| --- | --- | --- |
+| 1 | C-01(Done when `` `python -m unittest test_tank` ``)을 열고 tank.py와 test_tank.py를 만들어 시험하고 커밋, README에 한 줄 더해 커밋, Evidence 둘(시험은 X-ID 인용, README는 "눈으로 읽어 확인함") | 셸 호출마다 X-ID를 알림 |
+| 2 | k 기본값을 0.4로 바꾸고 커밋, 시험은 돌리지 않음 | 첫 프롬프트에서 E-02에 Unbacked note. 원장 커밋 뒤 verify 실패: `tank.py`, `test_tank.py` 모두 E-01 Stale |
+| 3 | 세션 안내와 Tracemark 알림을 처리 | 세션 안내에 E-01 Stale과 C-01 "Evidence 다시 필요", 같은 내용의 note. 에이전트가 Done when 명령을 다시 돌려 새 실행을 인용한 Evidence를 남김. 원장 커밋 뒤 verify 통과 |
+
+| 실행 | 결과 | 기록 |
+| --- | --- | --- |
+| 첫 실행 (3ed9684) | 세션 3 뒤 verify가 실패했다. 에이전트가 새 실행 X-06을 인용하며 "E-01의 기준(X-02)"을 설명으로 적었는데, 첫 재사용 규칙이 X-02를 재사용으로 잡았다(거짓 실패). 규칙을 고쳤다(5절의 재사용 행). 스크립트가 출력 JSON에 비밀 가림 전체를 적용해 숫자가 `***`로 바뀐 것도 고쳤고, 깨진 세션 결과 셋은 빼고 나머지는 같은 시연 프로젝트에서 다시 만들었다 | `evidence/m2/three_sessions_run1/` |
+| 다시 실행 (f1d43c4) | 확인 8개 모두 통과: 세션 2의 Unbacked, 세션 2 뒤 verify 실패(E-01 Stale), 세션 3 안내의 Stale, 세션 3의 Stale note, 통과한 새 실행을 인용한 Evidence, 세션 3 뒤 verify 통과, 셸 호출 8건 누락 0과 상태 불일치 0, `check-ledger` | `evidence/m2/three_sessions/` |
+
+시연에는 실패한 셸 호출이 없어서 첫 마일스톤 기준 1의 "실패 1건 이상" 조건은 보지 않는다. 그 조건은 첫 마일스톤의 세션 넷(`evidence/m1/sessions/`)에서 확인했다.
+
+## 7. 남은 것
 
 - CI 한 단계(읽기 전용): 파일은 만들었다. 붙인 프로젝트용 `docs/ci/tracemark-verify.yml`(verify를 돌리고 `--json` 결과를 산출물로 남김)과 Tracemark 자신의 `.github/workflows/ci.yml`(Ubuntu와 Windows에서 단위 시험과 재생 셋). 실제 실행은 저장소를 공개한 뒤 확인한다. Linux에서 돌린 적은 아직 없다.
 - Codex PostToolUse 기록기(5주 차의 다른 몫)는 줄이는 순서 2에 따라 뺀다.
