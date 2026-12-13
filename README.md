@@ -198,5 +198,5 @@ python -m unittest discover tests                         단위 시험
 - verify는 커밋된 원장만 읽는다. 커밋한 뒤 남긴 Evidence는 원장을 다시 커밋해야 verify에 보인다.
 - trailer의 Evidence는 커밋할 때 원장에 있던 것이다. 에이전트는 보통 커밋한 뒤 답 끝에 Evidence를 남기므로, trailer는 그 커밋이 건드린 파일을 앞서 받친 Evidence를 가리킨다.
 - Claude Code만 지원한다. Codex 기록기는 계획에서 뺐다(`docs/plan.md`의 줄이는 순서 2).
-- CI 단계의 GitHub Actions 파일 둘은 저장소를 공개한 뒤에야 돌려 볼 수 있다. 로컬에서는 같은 명령을 돌려 확인했다.
+- 붙인 프로젝트용 CI 템플릿(`docs/ci/tracemark-verify.yml`)은 GitHub Actions에서 돌려 보지 않았다. 같은 `python -m tracemark verify` 명령은 Tracemark 자신의 CI(Ubuntu, Windows)의 재생 안에서 돈다.
 - 낡은 잠금을 치울 때 두 대기자가 겹치면 둘 다 들어갈 수 있다(Inspection 2회차 지적 19). 30초 넘게 잠금을 쥔 Hook이 있을 때만 생긴다.
