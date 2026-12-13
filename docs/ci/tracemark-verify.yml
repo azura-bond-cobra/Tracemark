@@ -1,0 +1,36 @@
+# The CI step for a project that has simple ledger and Tracemark attached.
+# Copy this file to <project>/.github/workflows/tracemark-verify.yml. It is read-only: it reads the commit's
+# .ledger/ledger.jsonl, .tracemark/committed/runs.jsonl and files, fails the job when tracemark verify fails, and
+# keeps the JSON result as an artifact. It needs no ledger server and no secrets.
+name: tracemark verify
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0          # verify reads the whole commit range, not just the last commit
+      - uses: actions/checkout@v7
+        with:
+          repository: azura-bond-cobra/Tracemark
+          path: .tracemark-src
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.x"
+      - name: tracemark verify
+        working-directory: .tracemark-src
+        run: python -m tracemark verify "$GITHUB_WORKSPACE" --json "$RUNNER_TEMP/tracemark-verify.json"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: tracemark-verify
+          path: ${{ runner.temp }}/tracemark-verify.json
+          if-no-files-found: warn

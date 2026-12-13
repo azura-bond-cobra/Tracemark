@@ -24,7 +24,7 @@ Tracemark는 10주차 강의의 simple ledger에 붙는 확장이다. 코딩 에
 | Evidence Binder | UserPromptSubmit Hook | 다음 프롬프트 때 Ledger의 새 Evidence를 `runs.jsonl`과 대조한다. 인용한 실행 ID가 없으면 "Unbacked", 실패한 실행을 통과로 인용하면 "불일치", 다른 라운드의 Evidence가 이미 통과 근거로 쓴 실행을 다시 인용하면 "재사용", 받치는 Contract의 Done when에 적힌 시험 명령(백틱 안의 `python -m unittest test_tank` 같은 것)을 돌린 실행을 통과로 인용하지 않았으면 "등록 시험 명령 아님" note를 Ledger의 adapter 쓰기 길로 남기고 에이전트에게 알린다 |
 | Stale Propagator | SessionStart Hook, Evidence Binder와 같은 UserPromptSubmit Hook | Evidence가 기댄 파일(`files`와 기준 실행이 부른 시험 파일)의 내용이 인용한 실행 때와 지금 다르면 그 Evidence를 Stale로, `links`로 이어진 Contract를 "Evidence 다시 필요"로 판정한다. 커밋이 아니라 내용 해시로 판정하므로 시험한 뒤 커밋해도 Stale이 되지 않는다. 세션 안내에 목록을 넣고, 새로 생긴 Stale은 adapter 길의 note로 한 번 남긴다 |
 | Commit Binder | git의 pre-commit, commit-msg, post-commit Hook (`core.hooksPath`가 가리키는 `.githooks/`) | 커밋할 때 그때까지의 실행 기록 전부를 `.tracemark/committed/runs.jsonl`로 커밋에 함께 넣고, 커밋이 바꾼 파일이 속한 Ledger 항목을 `Ledger-Refs: C-01, E-03` trailer로 붙인다. 항목은 파일마다 그 파일을 `files`에 둔 가장 새 Evidence, 그 Evidence가 `links`로 받치는 열린 Contract, 그 파일을 `files`에 둔 열린 Contract다. 어느 항목에도 속하지 않는 커밋에는 `Ledger-Refs: none`을 붙인다. Ledger 서버 없이 `.ledger/ledger.jsonl`을 읽고, 커밋을 막지 않는다 |
-| `tracemark verify` | 명령 (CI의 한 단계로 쓰도록 만듦) | 한 커밋의 원장, 커밋된 실행 기록, 파일 내용만 읽고 두 가지를 본다: 범위의 모든 커밋에 trailer가 있는가, 범위가 바꾼 파일마다 fresh이고 인용이 맞고 통과한 실행에 기댄 Evidence가 있는가. 아니면 종료 코드 1로 실패한다. Tracemark에서 무엇을 막는 곳은 이것 하나다 |
+| `tracemark verify` | 명령, CI의 한 단계(`docs/ci/tracemark-verify.yml`) | 한 커밋의 원장, 커밋된 실행 기록, 파일 내용만 읽고 두 가지를 본다: 범위의 모든 커밋에 trailer가 있는가, 범위가 바꾼 파일마다 fresh이고 인용이 맞고 통과한 실행에 기댄 Evidence가 있는가. 아니면 종료 코드 1로 실패한다. Tracemark에서 무엇을 막는 곳은 이것 하나다 |
 | 사람 | 세션 안내, Ledger 뷰어, verify 출력 | Stale과 note가 붙은 Evidence를 보고 Contract의 Done when을 판단한다. 고칠 것은 에이전트에게 말한다. Ledger에 직접 쓰지 않는 simple ledger의 원칙은 그대로다 |
 
 simple ledger의 코드, `config.json`의 kinds, 원장 형식은 바꾸지 않는다. Tracemark의 기록은 새 파일 `runs.jsonl`, adapter 길의 `note`, 커밋의 trailer로만 들어간다. 표준 라이브러리만 쓴다.
@@ -119,6 +119,11 @@ python -m unittest discover tests
 
 출력 폴더의 `result.md`에 단계별 결과가 있다. 재생이 만든 프로젝트(`work/replay-…`)에서 `python .ledger/ledger.py up`으로 서버를 띄우면 뷰어에서 note를 볼 수 있다.
 
+### CI
+
+- 붙인 프로젝트의 CI: `docs/ci/tracemark-verify.yml`을 `<프로젝트>/.github/workflows/`에 복사한다. 커밋 범위 전체를 받아(`fetch-depth: 0`) Tracemark를 옆에 받고, `python -m tracemark verify`를 돌린다. 실패면 job이 실패하고, `--json` 결과는 산출물로 남는다. 읽기 전용이고 Ledger 서버와 비밀 값이 필요 없다.
+- Tracemark 자신의 CI(`.github/workflows/ci.yml`): Ubuntu와 Windows에서 단위 시험과 재생 셋을 돌린다. 재생은 실제 simple ledger 프로젝트를 만들어 verify가 받친 변경은 통과시키고 시험 없이 고친 커밋과 `--no-verify` 커밋은 실패로 보는지 확인한다. 재생 결과는 산출물로 남는다.
+
 ### 명령
 
 ```
@@ -192,5 +197,5 @@ python -m unittest discover tests                         단위 시험
 - verify는 커밋된 원장만 읽는다. 커밋한 뒤 남긴 Evidence는 원장을 다시 커밋해야 verify에 보인다.
 - trailer의 Evidence는 커밋할 때 원장에 있던 것이다. 에이전트는 보통 커밋한 뒤 답 끝에 Evidence를 남기므로, trailer는 그 커밋이 건드린 파일을 앞서 받친 Evidence를 가리킨다.
 - Claude Code만 지원한다. Codex 기록기는 계획에서 뺐다(`docs/plan.md`의 줄이는 순서 2).
-- GitHub Actions에서 verify를 돌리는 CI 단계는 아직 없다.
+- CI 단계의 GitHub Actions 파일 둘은 저장소를 공개한 뒤에야 돌려 볼 수 있다. 로컬에서는 같은 명령을 돌려 확인했다.
 - 낡은 잠금을 치울 때 두 대기자가 겹치면 둘 다 들어갈 수 있다(Inspection 2회차 지적 19). 30초 넘게 잠금을 쥔 Hook이 있을 때만 생긴다.

@@ -135,5 +135,5 @@ Decision으로의 전파는 하지 않는다(계획의 줄이는 순서 1). Stal
 
 ## 6. 남은 것
 
-- CI 한 단계(읽기 전용): 저장소를 공개한 뒤 GitHub Actions에서 `python -m tracemark verify`를 돌리고 `--json` 결과를 산출물로 남긴다. 줄이는 순서 3에 따라 수동 실행으로 대신할 수 있다.
+- CI 한 단계(읽기 전용): 파일은 만들었다. 붙인 프로젝트용 `docs/ci/tracemark-verify.yml`(verify를 돌리고 `--json` 결과를 산출물로 남김)과 Tracemark 자신의 `.github/workflows/ci.yml`(Ubuntu와 Windows에서 단위 시험과 재생 셋). 실제 실행은 저장소를 공개한 뒤 확인한다. Linux에서 돌린 적은 아직 없다.
 - Codex PostToolUse 기록기(5주 차의 다른 몫)는 줄이는 순서 2에 따라 뺀다.

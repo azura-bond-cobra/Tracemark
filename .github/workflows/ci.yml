@@ -1,0 +1,38 @@
+# Tracemark's own CI: the unit tests, then tracemark verify on real simple ledger projects that the replays build
+# (verify must pass where the Evidence backs the change and fail where it does not). Read-only: nothing is pushed.
+name: ci
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.x"
+      - name: unit tests
+        run: python -m unittest discover tests -v
+      - name: verify replay (pass, Stale fail, pass, --no-verify fail)
+        run: python replay/verify_replay.py --out work/ci/verify_replay
+      - name: reuse and registered-command replay
+        run: python replay/week5_replay.py --out work/ci/week5_replay
+      - name: Stale replay
+        run: python replay/stale_replay.py --out work/ci/stale_replay
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: tracemark-ci-${{ matrix.os }}
+          path: work/ci/
+          if-no-files-found: warn
