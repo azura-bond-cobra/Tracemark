@@ -53,11 +53,11 @@ class OutcomeTest(unittest.TestCase):
 
 
 class RedactTest(unittest.TestCase):
-    SECRETS = ["Authorization: Bearer abcdefghijkl", "API_KEY=s3cr3tvalue", "sk-abcdefghijklmnopqrstu",
-               "AWS_SECRET_ACCESS_KEY=wJalrXUtnFEMI", "SECRET_KEY=hidden1", "TOKEN_VALUE=hidden2", "DB_PASS=hidden3",
+    SECRETS = ["Authorization: Bearer abcdefghijkl", "API_KEY=s3cr3tvalue", "sk-FAKE-test-value-0000",
+               "AWS_SECRET_ACCESS_KEY=FAKEawsvalue", "SECRET_KEY=hidden1", "TOKEN_VALUE=hidden2", "DB_PASS=hidden3",
                "--password hunter2", "--token abc123zz", "mysql -u root -pSECRETPW db", "curl -u user:pa55 http://x",
                "https://bob:pa55word@host/x", '{"password": "x1y2z3"}', "Authorization: Basic dXNlcjpwYXNz"]
-    LEAK = ["abcdefghijkl", "s3cr3tvalue", "abcdefghijklmnopqrstu", "wJalrXUtnFEMI", "hidden1", "hidden2", "hidden3",
+    LEAK = ["abcdefghijkl", "s3cr3tvalue", "FAKE-test-value-0000", "FAKEawsvalue", "hidden1", "hidden2", "hidden3",
             "hunter2", "abc123zz", "SECRETPW", "user:pa55", "pa55word", "x1y2z3", "dXNlcjpwYXNz"]
 
     def test_secrets(self):

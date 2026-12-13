@@ -58,7 +58,7 @@ simple ledger의 코드, `config.json`의 kinds, 원장 형식은 바꾸지 않�
 1. Tracemark를 받는다.
 
    ```
-   git clone <이 저장소 주소> Tracemark
+   git clone https://github.com/azura-bond-cobra/Tracemark.git
    cd Tracemark
    ```
 
@@ -143,18 +143,28 @@ python -m unittest discover tests                         단위 시험
 
 ## Agent와 Harness 설정
 
-이 저장소는 Claude Code로 만들었다. 에이전트가 따른 설정과 Tracemark가 붙는 프로젝트에 쓰는 설정은 아래가 전부다.
+이 저장소는 Claude Code로 만들었다. 개발 세션은 사용자의 다른 작업 공간에서 띄웠으므로, 이 저장소의 지시 파일 말고도 사용자 전역 지시, 출력 스타일, 그 작업 공간의 지시와 자동 메모리가 함께 들어갔다. 그 셋은 다른 개인 프로젝트의 이름과 경로를 뺀 사본을 `docs/harness/`에 둔다.
+
+### 개발에 쓴 설정
 
 | 파일 | 쓰임 |
 | --- | --- |
+| `docs/harness/global-instructions.md` | 사용자 전역 지시(`~/.claude/CLAUDE.md`)의 사본. 답은 한국어 해요체, 파일은 그 장르의 말투, em dash 금지, 작업 공간 밖은 묻고 읽음, 의미 있는 단위로 커밋, 버전과 동작은 공식 문서를 읽고 말함, 산출물은 `out/`과 `scratch/`에 |
+| `docs/harness/output-style-ko-direct.md` | Claude Code 출력 스타일 `ko-direct`의 본문. 답의 모양(결론, 근거, 되돌리는 길, 결정 요청)과 검증한 것과 하지 않은 것을 가르는 규칙. 다른 프로젝트에서 따온 예문 하나는 뺐다 |
+| `docs/harness/workspace-instructions.md` | 개발 세션을 띄운 작업 공간의 지시와 자동 메모리 가운데 Tracemark 작업에 닿은 것. 공개 전 점검, 다른 프로젝트는 읽기만, 요청하지 않은 실행을 하지 않음 등 |
 | `AGENTS.md` | 이 저장소에서 일하는 에이전트의 운영지침: 표준 라이브러리만 쓴다, simple ledger의 코드와 원장 형식은 바꾸지 않고 adapter 길로만 쓴다, Hook은 에이전트를 멈추지 않는다, 바꾼 뒤 단위 시험과 재생을 돌린다, 대화 기록은 저장소에 복사하지 않는다 |
 | `CLAUDE.md` | `@AGENTS.md` 한 줄. Claude Code가 `AGENTS.md`를 읽게 한다 |
-| `docs/inspection_brief.md` | Inspection 지시문. 새 세션의 에이전트에게 읽기 전용으로 정한 것과 만든 것을 맞대어 읽고, 정해진 형식의 보고서 하나를 내게 한다. 첫 마일스톤에서 두 번 돌렸다(`docs/milestone1.md` 4절, 보고서는 `evidence/m1/inspection_round*.md`) |
+| `docs/inspection_brief.md` | Inspection 지시문. 새 세션의 에이전트(Fable 5.2)에게 대상 커밋의 분리된 worktree에서 읽기 전용으로 정한 것과 만든 것을 맞대어 읽고, 정해진 형식의 보고서 하나를 내게 한다. 첫 마일스톤에서 두 번 돌렸다(`docs/milestone1.md` 4절, 보고서는 `evidence/m1/inspection_round*.md`) |
+
+### Tracemark를 붙인 프로젝트의 설정
+
+| 파일 | 쓰임 |
+| --- | --- |
 | `docs/claude-settings.example.json` | Tracemark를 붙인 프로젝트의 `.claude/settings.json` 예. simple ledger의 Hook 셋(SessionStart, UserPromptSubmit, Stop)과 Tracemark의 Hook 넷. `<Python>`과 `<Tracemark>`는 `tracemark install`이 그 PC의 절대 경로로 채운다 |
 | `<프로젝트>/.githooks/` | Commit Binder의 git Hook 셋. `tracemark install`이 쓴다. 내용은 `tracemark/commit.py`의 `HOOK_SCRIPT` |
-| `scenario/run_sessions.py` | 시연 에이전트에게 준 프롬프트 넷. 시연 프로젝트는 이 저장소의 `CLAUDE.md`가 닿지 않도록 시스템 임시 폴더에 만든다 |
+| `scenario/run_sessions.py` | 시연 에이전트에게 준 프롬프트 넷. 시연 프로젝트는 이 저장소의 `CLAUDE.md`가 닿지 않도록 시스템 임시 폴더에 만든다. 사용자 전역 지시는 시연 세션에도 들어간다 |
 
-MCP 서버와 Skill은 쓰지 않는다. API Key도 쓰지 않는다. 라운드 요약은 설치된 Claude Code CLI의 로그인을 쓴다.
+이 프로젝트는 MCP 서버와 Skill을 설정하지 않는다. 개발 중에는 Claude Code 데스크톱 앱의 내장 브라우저로 README 이미지의 뷰어 화면을 확인했다. API Key는 쓰지 않는다. 라운드 요약과 시연 세션은 설치된 Claude Code CLI의 로그인을 쓴다.
 
 ## 폴더
 
@@ -166,7 +176,7 @@ MCP 서버와 Skill은 쓰지 않는다. API Key도 쓰지 않는다. 라운드 
 | `tests/` | 단위 시험 |
 | `evidence/m1/` | 첫 마일스톤 점검의 출력 |
 | `evidence/m2/` | 두 번째 마일스톤 점검의 출력 |
-| `docs/` | 계획(`plan.md`), 실행 기록 형식(`run_record.md`), 마일스톤 기준과 결과(`milestone1.md`, `milestone2.md`), Inspection 지시문, 설정 예, README 이미지(`images/`) |
+| `docs/` | 계획(`plan.md`), 실행 기록 형식(`run_record.md`), 마일스톤 기준과 결과(`milestone1.md`, `milestone2.md`), Inspection 지시문, 설정 예, 개발에 쓴 Harness 사본(`harness/`), README 이미지(`images/`) |
 | `vendor/simple_ledger.zip` | 10주차 강의 첨부 원본 (SHA-256 `c26e1d3f209c7391ed758146f2c5e4ae09605f7b3c044bae90a0328c80ee0638`) |
 | `work/` | 재생이 만드는 프로젝트와 Inspection용 worktree (git 제외) |
 
