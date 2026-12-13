@@ -157,7 +157,7 @@ SECRET_PATTERNS = [
     (re.compile(r"(?i)\b(bearer|basic)\s+[A-Za-z0-9._~+/=-]{6,}"), r"\1 ***"),
     (re.compile(r"(?i)([\"']?[A-Za-z0-9_.-]*" + SECRET_WORDS + r"[A-Za-z0-9_.-]*[\"']?)(\s*[=:]\s*)(\"[^\"]*\"|'[^']*'|[^\s,;}]+)"), r"\1\2***"),
     (re.compile(r"(?i)(--?[A-Za-z0-9-]*" + SECRET_WORDS + r"[A-Za-z0-9-]*)(\s+|=)(\"[^\"]*\"|'[^']*'|\S+)"), r"\1\2***"),
-    (re.compile(r"(?i)(\bcurl\b[^\n]*?\s-u\s+)(\S+)"), r"\1***"),
+    (re.compile(r"(?i)(\bcurl\b[^\n]*?\s(?:-u|--user)(?:\s+|=))(\S+)"), r"\1***"),
     (re.compile(r"(?i)(\bmysql\b[^\n]*?\s-p)(\S+)"), r"\1***"),
     (re.compile(r"(?i)(://)[^/\s:@]+:[^/\s@]+@"), r"\1***:***@"),
     (re.compile(r"\b(sk|pk|rk)-[A-Za-z0-9_-]{16,}"), r"\1-***"),

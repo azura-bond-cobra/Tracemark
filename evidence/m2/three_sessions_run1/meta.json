@@ -1,0 +1,5 @@
+{
+ "tracemark_commit": "3ed9684",
+ "project": "~\\AppData\\Local\\Temp\\tracemark-demo\\three-sessions-20261213-095317",
+ "note": "First run of scenario/three_sessions.py (2026-12-13). Session 3's Evidence E-03 cited a new run X-06 and named E-01's old base run X-02 for context; the first reuse rule counted X-02 as reuse, so verify failed after session 3 (a false failure). The rule was then changed to count only the Evidence's own runs. The script's first version also applied every secret pattern to its JSON outputs and broke them; session1-3.json are left out, and audit_runs.json, check_ledger.json, runs.jsonl and ledger.jsonl were rewritten afterwards from the same demo project with only the home path replaced. While the sessions ran, the working tree also had the curl --user redaction change (unrelated to this demo)."
+}

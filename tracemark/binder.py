@@ -7,12 +7,14 @@ Two checks (first milestone):
      the words next to it say it failed ("실패", "fail"; "실패 없이", "실패 0건" still claim a pass). A pass
      claim on a run that did not pass, or a failure claim on a run that passed, gets a "불일치" note.
 Two more checks need the other ledger entries (week 5 of the plan):
-  3. reuse: a run cited as a pass was already cited as a pass by an earlier Evidence from another round
-     ("재사용"). Evidence written in the same round may share one run: one test run can back several claims.
+  3. reuse: a run another Evidence from an earlier round already cited as a pass does not count as backing.
+     When every run the Evidence cites as a pass is such a run, it gets "재사용". Naming an old run next to a new
+     one (for context) is fine. Evidence written in the same round may share one run: one test run can back
+     several claims.
   4. registered test command: when a Contract the Evidence links names its test command in "Done when"
      (in backticks, or else a command that starts with a known runner such as python, pytest or npm), at least one
-     run that the Evidence cites as a pass, and that passed, must have run that command ("등록 시험 명령 아님"). Contracts without one are
-     not checked.
+     run that the Evidence cites as a pass, that passed and that is not reused, must have run that command
+     ("등록 시험 명령 아님"). Contracts without one are not checked.
 The same pass asks the Stale Propagator (stale.py) what is stale now and notes each Evidence or Contract whose
 stale paths are new since its last note.
 Notes go through the ledger's adapter path (POST /api/rounds/<R>/commit with author "adapter",
@@ -118,7 +120,8 @@ def origin(entry):
 
 
 def reused(entry, cites, entries):
-    """Runs this Evidence cites as a pass that an earlier Evidence from another round already cited as a pass."""
+    """{run id: earlier Evidence} for the runs this Evidence cites as a pass that an earlier Evidence from another
+    round already cited as a pass."""
     mine = {rid for rid, claim in cites if claim == "pass"}
     here, eid = origin(entry), entry.get("id")
     first = {}
@@ -129,8 +132,7 @@ def reused(entry, cites, entries):
         for rid, claim in citations((entries[k].get("fields") or {}).get(FIELD, "")):
             if claim == "pass" and rid in mine:
                 first.setdefault(rid, k)
-    return ["재사용: %s는 %s가 이미 통과 근거로 인용함" % (rid, k) for rid, k in
-            sorted(first.items(), key=lambda x: common.id_key(x[0]))]
+    return first
 
 
 def short(command, n=60):
@@ -169,8 +171,14 @@ def judge(entry, runs_by_id, entries=None):
         elif claim == "fail" and run.get("status") == "pass":
             problems.append("불일치: %s를 실패로 인용했지만 그 실행은 exit 0" % rid)
     if entries is not None:
-        problems += reused(entry, cites, entries)
-        miss = unregistered(entry, cites, runs_by_id, entries)
+        # A run another Evidence already used does not count as backing here; mentioning it for context is fine
+        # as long as a run of this Evidence's own is cited as a pass.
+        used = reused(entry, cites, entries)
+        own = [(rid, claim) for rid, claim in cites if not (claim == "pass" and rid in used)]
+        if used and not any(claim == "pass" for _, claim in own):
+            problems += ["재사용: %s는 %s가 이미 통과 근거로 인용함" % (rid, k) for rid, k in
+                         sorted(used.items(), key=lambda x: common.id_key(x[0]))]
+        miss = unregistered(entry, own, runs_by_id, entries)
         if miss:
             problems.append(miss)
     if not problems:

@@ -24,7 +24,8 @@ Needs a logged-in Claude Code CLI; it uses the account's usage.
 """
 import argparse
 import json
-import shutil
+import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -97,7 +98,7 @@ def commit_ledger(root, n):
 def verify(root, out, n):
     js = out / ("verify_after_session%d.json" % n)
     r = sh([PY, "-m", "tracemark", "verify", str(root), "--json", str(js)], REPO, check=False)
-    return r.returncode, common.redact(r.stdout.strip())
+    return r.returncode, home_to_tilde(r.stdout.strip())
 
 
 def tracemark_notes(root):
@@ -105,9 +106,19 @@ def tracemark_notes(root):
             for k, e in common.ledger_entries(root).items() if any(n.get("via") == "tracemark" for n in e["notes"])}
 
 
+def home_to_tilde(text):
+    """Only the home path is replaced: the run records are already redacted by the Run Recorder, and the secret
+    patterns would also hide ordinary JSON such as "pass": 6 or "input_tokens": 2."""
+    home = os.path.expanduser("~")
+    for h in sorted({home, home.replace("\\", "/"), home.replace("\\", "\\\\")}, key=len, reverse=True):
+        if len(h) > 3:
+            text = re.sub(re.escape(h), "~", text, flags=re.IGNORECASE)
+    return text
+
+
 def write(path, obj):
     text = obj if isinstance(obj, str) else json.dumps(obj, ensure_ascii=False, indent=1) + "\n"
-    path.write_text(common.redact(text), encoding="utf-8")
+    path.write_text(home_to_tilde(text), encoding="utf-8")
 
 
 def main():
@@ -168,7 +179,9 @@ def main():
                                                         (entries[k].get("fields") or {}).get("검사한 것", "")))
                                                 and "C-01" in (entries[k].get("links") or []) for k in new_ev),
         "verify_passes_after_session3": s3.get("verify_exit") == 0,
-        "every_shell_call_recorded": audit["pass"],
+        # milestone 1 also wanted a failed call; here only that every call is recorded with the right status
+        "every_shell_call_recorded": all(audit["conditions"][c] for c in ("no_missing", "no_status_mismatch",
+                                                                          "all_transcripts")),
         "ledger_check": ledger["pass"],
     }
     log = sh(["git", "log", "--reverse", "--format=%h %s%n%(trailers:key=Ledger-Refs)"], root).stdout

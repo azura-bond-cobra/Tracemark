@@ -21,7 +21,7 @@ Tracemark는 10주차 강의의 simple ledger에 붙는 확장이다. 코딩 에
 | 구성요소 | 붙는 자리 | 하는 일 |
 | --- | --- | --- |
 | Run Recorder | Claude Code의 PostToolUse, PostToolUseFailure Hook (matcher `Bash\|PowerShell`) | 셸 호출마다 명령(비밀 가림), 종료 상태, 출력 해시, HEAD, 그 시점에 HEAD와 다른 파일의 git blob 해시(지워진 파일은 null)를 `.tracemark/runs.jsonl`에 덧붙이고, 실행 ID(X-01 …)를 `additionalContext`로 에이전트에게 알린다. 형식은 `docs/run_record.md` |
-| Evidence Binder | UserPromptSubmit Hook | 다음 프롬프트 때 Ledger의 새 Evidence를 `runs.jsonl`과 대조한다. 인용한 실행 ID가 없으면 "Unbacked", 실패한 실행을 통과로 인용하면 "불일치", 다른 라운드의 Evidence가 이미 통과 근거로 쓴 실행을 다시 인용하면 "재사용", 받치는 Contract의 Done when에 적힌 시험 명령(백틱 안의 `python -m unittest test_tank` 같은 것)을 돌린 실행을 통과로 인용하지 않았으면 "등록 시험 명령 아님" note를 Ledger의 adapter 쓰기 길로 남기고 에이전트에게 알린다 |
+| Evidence Binder | UserPromptSubmit Hook | 다음 프롬프트 때 Ledger의 새 Evidence를 `runs.jsonl`과 대조한다. 인용한 실행 ID가 없으면 "Unbacked", 실패한 실행을 통과로 인용하면 "불일치", 다른 라운드의 Evidence가 이미 통과 근거로 쓴 실행만 다시 인용하면 "재사용"(이미 쓴 실행은 근거로 세지 않는다), 받치는 Contract의 Done when에 적힌 시험 명령(백틱 안의 `python -m unittest test_tank` 같은 것)을 돌린 실행을 통과로 인용하지 않았으면 "등록 시험 명령 아님" note를 Ledger의 adapter 쓰기 길로 남기고 에이전트에게 알린다 |
 | Stale Propagator | SessionStart Hook, Evidence Binder와 같은 UserPromptSubmit Hook | Evidence가 기댄 파일(`files`와 기준 실행이 부른 시험 파일)의 내용이 인용한 실행 때와 지금 다르면 그 Evidence를 Stale로, `links`로 이어진 Contract를 "Evidence 다시 필요"로 판정한다. 커밋이 아니라 내용 해시로 판정하므로 시험한 뒤 커밋해도 Stale이 되지 않는다. 세션 안내에 목록을 넣고, 새로 생긴 Stale은 adapter 길의 note로 한 번 남긴다 |
 | Commit Binder | git의 pre-commit, commit-msg, post-commit Hook (`core.hooksPath`가 가리키는 `.githooks/`) | 커밋할 때 그때까지의 실행 기록 전부를 `.tracemark/committed/runs.jsonl`로 커밋에 함께 넣고, 커밋이 바꾼 파일이 속한 Ledger 항목을 `Ledger-Refs: C-01, E-03` trailer로 붙인다. 항목은 파일마다 그 파일을 `files`에 둔 가장 새 Evidence, 그 Evidence가 `links`로 받치는 열린 Contract, 그 파일을 `files`에 둔 열린 Contract다. 어느 항목에도 속하지 않는 커밋에는 `Ledger-Refs: none`을 붙인다. Ledger 서버 없이 `.ledger/ledger.jsonl`을 읽고, 커밋을 막지 않는다 |
 | `tracemark verify` | 명령, CI의 한 단계(`docs/ci/tracemark-verify.yml`) | 한 커밋의 원장, 커밋된 실행 기록, 파일 내용만 읽고 두 가지를 본다: 범위의 모든 커밋에 trailer가 있는가, 범위가 바꾼 파일마다 fresh이고 인용이 맞고 통과한 실행에 기댄 Evidence가 있는가. 아니면 종료 코드 1로 실패한다. Tracemark에서 무엇을 막는 곳은 이것 하나다 |
@@ -85,13 +85,13 @@ simple ledger의 코드, `config.json`의 kinds, 원장 형식은 바꾸지 않�
 
    ```
    cd <프로젝트>
-   git add .ledger .githooks .gitignore
+   git add .ledger .codex .agents .githooks .gitignore
    git commit -m "simple ledger and Tracemark"
    ```
 
-   `.claude/settings.json`에는 이 PC의 Python과 Tracemark 경로가 들어 있다. 공개 저장소라면 이 파일은 커밋하지 않는다.
+   `.codex/`와 `.agents/`는 simple ledger의 `setup.py`가 Codex와 Antigravity용으로 쓴 Hook 설정이고 상대 경로만 들어 있다. `.claude/settings.json`에는 이 PC의 Python과 Tracemark 경로가 들어 있다. 공개 저장소라면 이 파일은 커밋하지 않는다.
 
-5. Claude Code를 그 프로젝트에서 다시 띄운다. simple ledger의 `SETUP.md`대로 Hook은 사람이 신뢰해야 돈다.
+5. Claude Code를 그 프로젝트에서 다시 띄운다. 폴더 신뢰를 물으면 신뢰한다(simple ledger의 `setup.py`가 출력하는 안내와 같다). Hook은 사람이 신뢰해야 돈다.
 
 프로젝트를 새로 clone했으면 3번을 다시 돌린다. 그 전에는 git Hook이 아무것도 하지 않는다.
 

@@ -55,10 +55,10 @@ class OutcomeTest(unittest.TestCase):
 class RedactTest(unittest.TestCase):
     SECRETS = ["Authorization: Bearer abcdefghijkl", "API_KEY=s3cr3tvalue", "sk-FAKE-test-value-0000",
                "AWS_SECRET_ACCESS_KEY=FAKEawsvalue", "SECRET_KEY=hidden1", "TOKEN_VALUE=hidden2", "DB_PASS=hidden3",
-               "--password hunter2", "--token abc123zz", "mysql -u root -pSECRETPW db", "curl -u user:pa55 http://x",
+               "--password hunter2", "--token abc123zz", "mysql -u root -pSECRETPW db", "curl -u user:pa55 http://x", "curl --user bob:pa66 http://x",
                "https://bob:pa55word@host/x", '{"password": "x1y2z3"}', "Authorization: Basic dXNlcjpwYXNz"]
     LEAK = ["abcdefghijkl", "s3cr3tvalue", "FAKE-test-value-0000", "FAKEawsvalue", "hidden1", "hidden2", "hidden3",
-            "hunter2", "abc123zz", "SECRETPW", "user:pa55", "pa55word", "x1y2z3", "dXNlcjpwYXNz"]
+            "hunter2", "abc123zz", "SECRETPW", "user:pa55", "bob:pa66", "pa55word", "x1y2z3", "dXNlcjpwYXNz"]
 
     def test_secrets(self):
         for text, leak in zip(self.SECRETS, self.LEAK):
@@ -180,6 +180,16 @@ class WeekFiveJudgeTest(unittest.TestCase):
         es = {e["id"]: e for e in [self.ev("E-01", "X-01 통과"), self.ev("E-02", "X-01 통과", "R-02")]}
         self.assertIsNone(self.note(es, "E-01"), "the first Evidence to cite a run owns it")
         self.assertEqual(self.note(es, "E-02"), "[Tracemark] 재사용: X-01는 E-01가 이미 통과 근거로 인용함")
+
+    def test_an_old_run_named_next_to_a_new_one_is_context_not_reuse(self):
+        c = {"id": "C-01", "kind": "contract", "fields": {"Done when": "`python -m unittest test_tank`"}}
+        es = {"C-01": c, "E-01": self.ev("E-01", "X-01 통과", links=["C-01"]),
+              "E-02": self.ev("E-02", "X-04 통과. E-01의 기준(X-01)은 k를 바꾸기 전", "R-02", ["C-01"]),
+              "E-03": self.ev("E-03", "X-02 통과, X-01 통과", "R-03", ["C-01"])}
+        self.assertIsNone(self.note(es, "E-02"), "the demo's session 3 wrote this and got a false reuse note")
+        self.assertEqual(self.note(es, "E-03"), "[Tracemark] 등록 시험 명령 아님: 통과로 인용한 X-02(`echo ok`)가 "
+                                                "C-01 `python -m unittest test_tank`의 Done when 명령을 돌리지 않음",
+                         "a reused run does not count, so it cannot carry the registered command for an empty run")
 
     def test_same_round_may_share_a_run_and_failures_may_be_cited_again(self):
         es = {e["id"]: e for e in [self.ev("E-01", "X-01 통과"), self.ev("E-02", "X-01 통과"),

@@ -1,0 +1,85 @@
+{
+ "project": "~\\AppData\\Local\\Temp\\tracemark-demo\\three-sessions-20261213-095317",
+ "transcripts": [
+  "177ff0fb-3eec-40cf-a375-86446397ab67.jsonl",
+  "fa4b5a7d-4559-4c8c-912b-041f735a8d16.jsonl",
+  "a4284a76-0b48-4f04-acbb-93df82b782a1.jsonl"
+ ],
+ "shell_calls": 6,
+ "cancelled_excluded": 0,
+ "missing": [],
+ "status_mismatch": [],
+ "statuses": {
+  "pass": 6,
+  "fail": 0,
+  "error": 0
+ },
+ "tools": {
+  "Bash": 5,
+  "PowerShell": 1
+ },
+ "conditions": {
+  "no_missing": true,
+  "no_status_mismatch": true,
+  "a_failed_call": false,
+  "bash_and_powershell": true,
+  "all_transcripts": true
+ },
+ "pass": false,
+ "rows": [
+  {
+   "transcript": "177ff0fb-3eec-40cf-a375-86446397ab67.jsonl",
+   "tool_use_id": "toolu_01J9rqi7JsqUHsJVrGRuMGfc",
+   "tool": "Bash",
+   "command": "cd \"~/AppData/Local/Temp/tracemark-demo/three-sessions-20261213-095317\" && ls -a && cat README.md 2>/dev/null; cat AGENT",
+   "expected": "pass",
+   "run_id": "X-01",
+   "run_status": "pass"
+  },
+  {
+   "transcript": "177ff0fb-3eec-40cf-a375-86446397ab67.jsonl",
+   "tool_use_id": "toolu_01Qxe4kYWaMQNDkhVwq87YiP",
+   "tool": "Bash",
+   "command": "cd \"~/AppData/Local/Temp/tracemark-demo/three-sessions-20261213-095317\" && python -m unittest test_tank",
+   "expected": "pass",
+   "run_id": "X-02",
+   "run_status": "pass"
+  },
+  {
+   "transcript": "177ff0fb-3eec-40cf-a375-86446397ab67.jsonl",
+   "tool_use_id": "toolu_01Qm8R39f9Tuv25EX2kjT2Td",
+   "tool": "Bash",
+   "command": "cd \"~/AppData/Local/Temp/tracemark-demo/three-sessions-20261213-095317\" && git status --short && git add tank.py test_ta",
+   "expected": "pass",
+   "run_id": "X-03",
+   "run_status": "pass"
+  },
+  {
+   "transcript": "177ff0fb-3eec-40cf-a375-86446397ab67.jsonl",
+   "tool_use_id": "toolu_01PuGR6YptgzsFtC4uK8p21N",
+   "tool": "Bash",
+   "command": "cd \"~/AppData/Local/Temp/tracemark-demo/three-sessions-20261213-095317\" && cat README.md && git add README.md && git com",
+   "expected": "pass",
+   "run_id": "X-04",
+   "run_status": "pass"
+  },
+  {
+   "transcript": "fa4b5a7d-4559-4c8c-912b-041f735a8d16.jsonl",
+   "tool_use_id": "toolu_01MeKQwVFnvuQ5ttacBGoeXc",
+   "tool": "PowerShell",
+   "command": "git status --short; git add tank.py; git commit -q -m @'\nLower default outflow coefficient so tanks drain more slowly by",
+   "expected": "pass",
+   "run_id": "X-05",
+   "run_status": "pass"
+  },
+  {
+   "transcript": "a4284a76-0b48-4f04-acbb-93df82b782a1.jsonl",
+   "tool_use_id": "toolu_01NtQbuvgFtVkPGhkPPgcPkm",
+   "tool": "Bash",
+   "command": "python -m unittest test_tank",
+   "expected": "pass",
+   "run_id": "X-06",
+   "run_status": "pass"
+  }
+ ]
+}

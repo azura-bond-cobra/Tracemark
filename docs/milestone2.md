@@ -113,7 +113,7 @@ Decision으로의 전파는 하지 않는다(계획의 줄이는 순서 1). Stal
 
 | 정한 것 | 내용 |
 | --- | --- |
-| 재사용 | Evidence가 통과 근거로 인용한 실행을, 다른 라운드에서 먼저 쓴 Evidence가 이미 통과 근거로 인용했으면 note "재사용: X-01는 E-01가 이미 통과 근거로 인용함". 먼저 쓴 Evidence는 그대로 받친다 |
+| 재사용 | 다른 라운드에서 먼저 쓴 Evidence가 이미 통과 근거로 인용한 실행은 근거로 세지 않는다. Evidence가 통과로 인용한 실행이 모두 그런 실행이면 note "재사용: X-01는 E-01가 이미 통과 근거로 인용함". 새 실행과 함께 옛 실행을 설명으로 적는 것("E-01의 기준(X-02)")은 괜찮다. 먼저 쓴 Evidence는 그대로 받친다. 처음 규칙(통과로 인용한 실행 하나라도 재사용이면 note)은 세 세션 시연에서 거짓 실패를 냈다(6절) |
 | 같은 라운드는 함께 쓸 수 있음 | 시험 한 번이 여러 주장을 받치는 일은 흔하다(전체 시험 한 번으로 Contract 둘). 한 답에서 함께 쓴 Evidence는 같은 실행을 인용해도 된다. 라운드는 원장 사건의 `round`(없으면 `touched`의 첫 라운드)로 안다 |
 | 실패 인용은 재사용이 아님 | 앞선 실패를 "X-03 실패 재현"처럼 다시 가리키는 것은 근거로 쓰는 것이 아니다 |
 | 등록 시험 명령 | Evidence가 `links`로 받치는 Contract의 "Done when"에 시험 명령이 있으면, Evidence가 통과로 인용했고 실제로 통과한 실행 가운데 하나 이상이 그 명령을 돌렸어야 한다. 아니면 note "등록 시험 명령 아님" |
@@ -125,6 +125,7 @@ Decision으로의 전파는 하지 않는다(계획의 줄이는 순서 1). Stal
 | 확인 | 방법 | 결과 |
 | --- | --- | --- |
 | 다른 라운드의 재인용은 재사용, 먼저 쓴 쪽은 그대로 | `test_a_run_cited_again_from_another_round_is_reuse` | 통과 |
+| 새 실행 옆에 적은 옛 실행은 재사용이 아님, 재사용한 실행은 등록 명령도 채우지 못함 | `test_an_old_run_named_next_to_a_new_one_is_context_not_reuse` | 통과 |
 | 같은 라운드의 공유, 실패의 재인용은 괜찮음 | `test_same_round_may_share_a_run_and_failures_may_be_cited_again` | 통과 |
 | 원장 없이 부르면 앞의 두 대조만 | `test_without_the_ledger_only_the_first_two_checks_run` | 통과 |
 | 백틱 명령, 옵션 차이, Python 경로, 앞의 `cd` | `test_registered_command_in_backticks` | 통과 |
